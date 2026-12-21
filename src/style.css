@@ -10,15 +10,22 @@
   line-height: 1.6;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  accent-color: var(--ink);
+  caret-color: var(--red);
 }
+::selection { background: var(--ink); color: var(--yellow); }
+::placeholder { color: var(--muted); opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; }
 ul { list-style: none; }
 .wrap { max-width: 680px; margin-inline: auto; padding-inline: 20px; }
 h1, h2 { font-family: 'Black Han Sans', sans-serif; font-weight: 400; line-height: 1.2; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
 h2 { font-size: 1.6rem; }
 h3 { font-size: 1.05rem; }
-a { color: inherit; }
+a { color: inherit; text-underline-offset: 3px; }
 
 header { background: var(--yellow); padding: 40px 0 0; }
 header::after {
@@ -38,11 +45,13 @@ legend, form > label { font-weight: 700; padding: 0; margin-bottom: 6px; }
 form > label { margin: 0; }
 .scene { cursor: pointer; }
 .scene input { position: absolute; opacity: 0; }
-.scene span { display: block; padding: 10px 16px; border: 2px solid var(--line); border-radius: 6px; }
+.scene span { display: block; padding: 8px 12px; border: 2px solid var(--line); border-radius: 6px; }
+.scene:hover span { border-color: var(--ink); }
 .scene input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; min-width: 0; font: inherit; font-size: 1.15rem; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 6px; }
 button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 20px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; cursor: pointer; }
+button:not(:disabled):hover { background: #3a3a3a; }
 button:disabled { background: #e3e5e8; color: var(--muted); cursor: default; }
 :focus-visible, .scene input:focus-visible + span { outline: 3px solid #1a66ff; outline-offset: 2px; }
 
@@ -51,14 +60,24 @@ button:disabled { background: #e3e5e8; color: var(--muted); cursor: default; }
 section { display: grid; gap: 14px; }
 
 .top li + li { border-top: 1px solid var(--line); }
-.top button { width: 100%; padding: 12px 0; display: flex; justify-content: space-between; gap: 12px; background: none; color: inherit; font-size: 1.1rem; }
-.top span:last-child { font-weight: 400; white-space: nowrap; }
+.top button, .names button { background: none; color: inherit; }
+.top li button:hover, .names button:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
+.top button { width: 100%; padding: 12px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 1.1rem; }
+.count { display: flex; align-items: center; gap: 12px; font-weight: 400; font-size: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cells { display: flex; gap: 3px; }
+.cells i { width: 12px; height: 20px; border: 2px solid var(--ink); }
+.cells .on { background: var(--ink); }
 
+#result { scroll-margin-top: 16px; }
+#result h3 { margin-top: 18px; }
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; }
 .alert { padding: 24px; border-radius: 6px; background: #f2f3f5; display: grid; gap: 10px; justify-items: start; }
 .alert h2 { font-size: clamp(2.4rem, 11vw, 3.6rem); }
 .summary { font-size: 1.2rem; font-weight: 700; }
 .warning .alert { background: var(--red); color: #fff; }
 .warning .alert button { background: #fff; color: var(--ink); }
+.warning .alert button:hover { background: #ffe3df; }
+.warning .alert :focus-visible { outline-color: #fff; }
 .advisory .alert { background: var(--yellow); }
 
 .answers li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); }
@@ -68,7 +87,10 @@ section { display: grid; gap: 14px; }
 
 .rare > div { padding: 12px 0; border-top: 1px solid var(--line); }
 .rare dt { font-weight: 700; }
-.sources { color: var(--muted); font-size: 0.9rem; }
+.names { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.names button { min-height: 44px; padding: 0; font-weight: 400; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.source, .sources { color: var(--muted); font-size: 0.9rem; }
+.source { margin-block: -20px; }
 
 footer { border-top: 1px solid var(--line); padding: 24px 0 48px; font-size: 0.92rem; }
 footer .wrap { display: grid; gap: 12px; }

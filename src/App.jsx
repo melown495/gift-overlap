@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { SCENES } from '../lib/scenes.js';
 import { findGift, rareNames } from '../lib/overlap.js';
+import { weekLabel } from './week.js';
 import Result from './Result.jsx';
 import RareNames from './RareNames.jsx';
+import Count from './Count.jsx';
 
 const params = new URLSearchParams(location.search);
 const firstScene = Object.hasOwn(SCENES, params.get('scene') ?? '') ? params.get('scene') : 'parents';
@@ -30,8 +33,12 @@ export default function App() {
   }, [scene, gift]);
 
   const check = (name) => {
-    setDraft(name);
-    setGift(name);
+    flushSync(() => {
+      setDraft(name);
+      setGift(name);
+    });
+    // 휴대폰에서는 결과가 화면 아래에 있어서 바로 보이게 옮긴다.
+    document.getElementById('result')?.scrollIntoView();
   };
   const { data } = state;
   const found = data && gift ? findGift(gift, data) : null;
@@ -41,7 +48,7 @@ export default function App() {
       <header>
         <div className="wrap">
           <h1>겹침주의보</h1>
-          <p>AI가 추천해 준 그 선물, 다른 사람도 똑같이 추천받았을지 몰라요. 사기 전에 AI 6곳 중 몇 곳이 꺼낸 이름인지 확인하세요.</p>
+          <p>AI가 추천해 준 그 선물, 다른 사람도 똑같이 추천받았을지 몰라요. 사기 전에 AI&nbsp;6곳 중 몇 곳이 꺼낸 이름인지 확인하세요.</p>
         </div>
       </header>
       <main className="wrap">
@@ -67,6 +74,12 @@ export default function App() {
           </div>
         </form>
 
+        {data && (
+          <p className="source">
+            {weekLabel(data.week)} 측정 · 출처: <a href={`https://www.genrank.com/ko-kr/c/${SCENES[scene].category}`}>GenRank.com</a>
+            <br />AI에게 던진 질문: “{data.question}”
+          </p>
+        )}
         {state.status === 'loading' && <p className="notice" role="status">이번 주 AI 답변을 불러오는 중이에요.</p>}
         {state.status === 'error' && (
           <div className="notice" role="alert">
@@ -75,17 +88,12 @@ export default function App() {
           </div>
         )}
         {data && !gift && <TopNames groups={data.groups} total={data.answers.length} onPick={check} />}
-        {found && <Result found={found} data={data} scene={SCENES[scene]} />}
-        {data && <RareNames names={rareNames(data)} answers={data.answers} />}
+        {found && <Result key={`${scene}/${gift}`} found={found} data={data} scene={SCENES[scene]} />}
+        {data && <RareNames names={rareNames(data)} answers={data.answers} onPick={check} />}
+        {data && gift && <TopNames groups={data.groups} total={data.answers.length} onPick={check} />}
       </main>
       <footer>
         <div className="wrap">
-          {data && (
-            <p>
-              <strong>{data.week} 주 · 출처: <a href={`https://www.genrank.com/ko-kr/c/${SCENES[scene].category}`}>GenRank.com</a></strong>
-              <br />AI들에게 던진 질문: “{data.question}”
-            </p>
-          )}
           <p>AI 답변에 나온 횟수만 셉니다. 실제로 선물이 겹칠 확률이나 품질, 판매 순위를 뜻하지 않아요. 이름 묶기와 겹침 판정은 이 서비스가 한 것으로, GenRank.com의 평가가 아닙니다.</p>
         </div>
       </footer>
@@ -104,7 +112,7 @@ function TopNames({ groups, total, onPick }) {
           <li key={g.name}>
             <button onClick={() => onPick(g.name)}>
               <span>{g.name}</span>
-              <span>{total}곳 중 {g.ais.length}곳</span>
+              <Count count={g.ais.length} total={total} />
             </button>
           </li>
         ))}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { level, quote } from '../lib/overlap.js';
+import { weekLabel } from './week.js';
 
 const LEVELS = {
   warning: { title: '겹침경보', advice: '거의 모든 AI가 꺼내는 이름이에요. 누가 물어도 나오기 쉬운 답이라는 뜻이에요. 아래에서 덜 나온 이름을 살펴보세요.' },
@@ -18,7 +19,7 @@ export default function Result({ found, data, scene }) {
     : `${scene.label} 추천에서 ‘${found.name}’ 이야기를 꺼낸 AI가 없어요.`;
 
   const share = async () => {
-    const text = `[${title}] ${summary} (${data.week} 주, 출처: GenRank.com)`;
+    const text = `[${title}] ${summary} (${weekLabel(data.week)} 측정, 출처: GenRank.com)`;
     try {
       if (navigator.share) await navigator.share({ text, url: location.href });
       else {
@@ -31,14 +32,18 @@ export default function Result({ found, data, scene }) {
   };
 
   return (
-    <section className={`result ${id}`} aria-live="polite">
-      <div className="alert">
+    <section id="result" className={id}>
+      <div className="alert" aria-live="polite">
         <h2>{title}</h2>
         <p className="summary">{summary}</p>
         <p>{advice}</p>
-        {found.weeks !== null && <p>최근 {data.historyWeeks}주 가운데 {found.weeks}주 동안 AI 답변에 나왔어요.</p>}
-        <button onClick={share}>결과 보내기</button>
-        <span role="status">{shared}</span>
+        {found.weeks !== null && (
+          <p>{found.weeks === data.historyWeeks ? `최근 ${found.weeks}주 내내` : `최근 ${data.historyWeeks}주 가운데 ${found.weeks}주 동안`} AI 답변에 나왔어요.</p>
+        )}
+        <div className="share">
+          <button onClick={share}>결과 보내기</button>
+          <span role="status">{shared}</span>
+        </div>
       </div>
       <h3>{found.kind === 'brand' ? 'AI별로 꺼냈는지' : 'AI별로 답변에 이 말이 나왔는지'}</h3>
       <ul className="answers">

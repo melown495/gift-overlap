@@ -43,8 +43,9 @@ test('판정 경계', () => {
 });
 
 test('답변 문장에서 서식을 벗기고 인용한다', () => {
-  assert.equal(quote(data.answers[0].text, '정관장'), '정관장 : 홍삼이 대표적입니다.');
+  assert.equal(quote(data.answers[0].text, '정관장'), '정관장: 홍삼이 대표적입니다.');
   assert.equal(quote('선물로는 [강조 표시 시작] 정관장[1] [3]', '정관장'), '선물로는 정관장');
+  assert.equal(quote('[**정관장**](https://example.com)을 추천해요.', '정관장'), '정관장을 추천해요.');
   assert.equal(quote('다른 이야기', '정관장'), null);
 });
 

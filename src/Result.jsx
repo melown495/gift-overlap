@@ -12,7 +12,7 @@ const LEVELS = {
 export default function Result({ found, data, scene }) {
   const [shared, setShared] = useState('');
   const total = data.answers.length;
-  const id = level(found.ais.length);
+  const id = level(found.ais.length, total);
   const { title, advice } = LEVELS[id];
   const summary = found.ais.length
     ? `${scene.label} 추천에서 AI ${total}곳 중 ${found.ais.length}곳이 ‘${found.name}’ 이야기를 꺼냈어요.`

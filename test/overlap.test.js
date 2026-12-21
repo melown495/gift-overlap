@@ -38,8 +38,21 @@ test('브랜드는 묶은 이름으로, 품목은 답변 원문으로 찾는다'
   assert.equal(findGift('홍', data), null);
 });
 
-test('판정 경계', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(level), ['none', 'low', 'low', 'advisory', 'advisory', 'warning', 'warning']);
+test('판정은 답한 AI 수에 대한 비율로 한다', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((n) => level(n, 6)), ['none', 'low', 'low', 'advisory', 'advisory', 'warning', 'warning']);
+  assert.equal(level(2, 2), 'warning');
+});
+
+test('질문에 이미 들어 있는 말과 글자가 없는 입력은 판정하지 않는다', () => {
+  const asked = { ...data, question: '부모님 선물로 인기 있는 홍삼 추천해 줘' };
+  assert.equal(findGift('홍삼', asked), null);
+  assert.equal(findGift('🎁🎁', asked), null);
+  assert.equal(findGift('정관장', asked).ais.length, 2);
+});
+
+test('전각 문자와 풀어쓴 한글도 같은 이름으로 본다', () => {
+  assert.equal(brandName('ＧＵＣＣＩ'), '구찌');
+  assert.equal(brandName('정관장'.normalize('NFD')), '정관장');
 });
 
 test('답변 문장에서 서식을 벗기고 인용한다', () => {

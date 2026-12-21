@@ -21,6 +21,15 @@ test('이름이 달라도 같은 브랜드로 묶고, 네이버의 두 서비스
   assert.equal(data.groups[0].ais.length, 2);
 });
 
+test('단어 중간이나 다른 영어 단어에 걸린 말은 묶지 않는다', () => {
+  assert.equal(brandName('조니워커 블랙 라벨'), brandName('조니 워커 블루 라벨'));
+  assert.equal(brandName('Hermès'), '에르메스');
+  assert.equal(brandName('프렌즈 (레고)'), '레고');
+  assert.equal(brandName('프린트 베이커리'), '프린트 베이커리');
+  assert.equal(brandName('Oasis'), 'Oasis');
+  assert.equal(brandName('유니클로'), '유니클로');
+});
+
 test('브랜드는 묶은 이름으로, 품목은 답변 원문으로 찾는다', () => {
   assert.deepEqual(findGift('정관장 홍삼정', data), { name: '정관장', kind: 'brand', ais: data.groups[0].ais, weeks: null });
   assert.equal(findGift('홍 삼', data).ais.length, 2);

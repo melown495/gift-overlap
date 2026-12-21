@@ -47,8 +47,8 @@ export async function GET(request) {
         sources: [...new Set(r.citations.map((c) => c.domain))].slice(0, 3),
       })),
     };
-    // 순위는 주 1회 바뀐다. 6시간 저장하면 상황이 12개여도 일요일 한도(하루 100건) 안이다.
-    return json(body, 200, 'public, max-age=300, s-maxage=21600, stale-while-revalidate=604800');
+    // 순위는 주 1회 바뀐다. 12시간 저장하면 상황 12개에 하루 약 48건으로 일요일 한도(100건) 안이다.
+    return json(body, 200, 'public, max-age=300, s-maxage=43200, stale-while-revalidate=604800');
   } catch (error) {
     console.error(error);
     return json({ error: 'genrank_unavailable' }, 502, 'no-store');

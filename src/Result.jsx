@@ -14,8 +14,8 @@ export default function Result({ found, data, scene }) {
   const id = level(found.ais.length);
   const { title, advice } = LEVELS[id];
   const summary = found.ais.length
-    ? `${scene.label}로 AI ${total}곳 중 ${found.ais.length}곳이 ‘${found.name}’ 이야기를 꺼냈어요.`
-    : `${scene.label}로 ‘${found.name}’ 이야기를 꺼낸 AI가 없어요.`;
+    ? `${scene.label} 추천에서 AI ${total}곳 중 ${found.ais.length}곳이 ‘${found.name}’ 이야기를 꺼냈어요.`
+    : `${scene.label} 추천에서 ‘${found.name}’ 이야기를 꺼낸 AI가 없어요.`;
 
   const share = async () => {
     const text = `[${title}] ${summary} (${data.week} 주, 출처: GenRank.com)`;

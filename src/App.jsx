@@ -1,18 +1,25 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SCENES } from '../lib/scenes.js';
-import { findGift, rareNames } from '../lib/overlap.js';
+import { findGift, level, rareNames } from '../lib/overlap.js';
 import { weekLabel } from './week.js';
 import Result from './Result.jsx';
 import RareNames from './RareNames.jsx';
 import Count from './Count.jsx';
 
-const params = new URLSearchParams(location.search);
-const firstScene = Object.hasOwn(SCENES, params.get('scene') ?? '') ? params.get('scene') : 'parents';
+const MAX_LENGTH = 30;
+
+function readUrl() {
+  const params = new URLSearchParams(location.search);
+  const scene = params.get('scene') ?? '';
+  return {
+    scene: Object.hasOwn(SCENES, scene) ? scene : 'parents',
+    gift: (params.get('gift') ?? '').trim().slice(0, MAX_LENGTH),
+  };
+}
 
 export default function App() {
-  const [scene, setScene] = useState(firstScene);
-  const [gift, setGift] = useState(params.get('gift') ?? '');
+  const [{ scene, gift }, setPage] = useState(readUrl);
   const [draft, setDraft] = useState(gift);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({ status: 'loading' });
@@ -28,15 +35,29 @@ export default function App() {
   }, [scene, attempt]);
 
   useEffect(() => {
-    const next = new URLSearchParams({ scene, ...(gift && { gift }) });
-    history.replaceState(null, '', `?${next}`);
-  }, [scene, gift]);
+    const onBack = () => {
+      const page = readUrl();
+      setPage(page);
+      setDraft(page.gift);
+    };
+    addEventListener('popstate', onBack);
+    return () => removeEventListener('popstate', onBack);
+  }, []);
+
+  const pickScene = (id) => {
+    setPage({ scene: id, gift: '' });
+    setDraft('');
+    // 결과를 보던 중이면 뒤로 가기로 그 결과에 돌아갈 수 있게 한다.
+    history[gift ? 'pushState' : 'replaceState'](null, '', `?${new URLSearchParams({ scene: id })}`);
+  };
 
   const check = (name) => {
     flushSync(() => {
       setDraft(name);
-      setGift(name);
+      setPage({ scene, gift: name });
     });
+    // 뒤로 가기로 직전 결과에 돌아갈 수 있게 주소를 남긴다.
+    if (name !== gift) history.pushState(null, '', `?${new URLSearchParams({ scene, gift: name })}`);
     // 휴대폰에서는 결과가 화면 아래에 있어서 바로 보이게 옮긴다.
     document.getElementById('result')?.scrollIntoView();
   };
@@ -62,14 +83,14 @@ export default function App() {
             <legend>어떤 선물인가요?</legend>
             {Object.entries(SCENES).map(([id, { label }]) => (
               <label key={id} className="scene">
-                <input type="radio" name="scene" checked={scene === id} onChange={() => { setScene(id); check(''); }} />
+                <input type="radio" name="scene" checked={scene === id} onChange={() => pickScene(id)} />
                 <span>{label}</span>
               </label>
             ))}
           </fieldset>
           <label htmlFor="gift">사려는 선물</label>
           <div className="search">
-            <input id="gift" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={30} autoComplete="off" placeholder={`예: ${SCENES[scene].example}`} />
+            <input id="gift" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={MAX_LENGTH} autoComplete="off" placeholder={`예: ${SCENES[scene].example}`} />
             <button disabled={draft.trim().length < 2}>확인</button>
           </div>
         </form>
@@ -89,6 +110,11 @@ export default function App() {
         )}
         {data && !gift && <TopNames groups={data.groups} total={data.answers.length} onPick={check} />}
         {found && <Result key={`${scene}/${gift}`} found={found} data={data} scene={SCENES[scene]} />}
+        {data && gift && !found && (
+          <p className="notice" id="result" role="status">
+            ‘{gift}’만으로는 확인하기 어려워요. {SCENES[scene].example}처럼 브랜드나 품목 이름을 두 글자 이상으로 넣어 주세요.
+          </p>
+        )}
         {data && <RareNames names={rareNames(data)} answers={data.answers} onPick={check} />}
         {data && gift && <TopNames groups={data.groups} total={data.answers.length} onPick={check} />}
       </main>
@@ -102,7 +128,7 @@ export default function App() {
 }
 
 function TopNames({ groups, total, onPick }) {
-  const top = groups.filter((g) => g.ais.length >= 3).slice(0, 5);
+  const top = groups.filter((g) => ['warning', 'advisory'].includes(level(g.ais.length, total))).slice(0, 5);
   if (top.length === 0) return null;
   return (
     <section>

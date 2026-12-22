@@ -76,3 +76,12 @@ test('제목의 조사가 상황 이름의 받침에 맞다', async () => {
   assert.match((await open('/children/정관장')).body, /어린이날 장난감으로 겹칠까/);
   assert.match((await open('/parents/정관장')).body, /부모님 선물로 겹칠까/);
 });
+
+test('보내 준 선물은 덜 겹치면 고른 채로 열고, 겹치면 다른 후보를 권한다', async () => {
+  const less = { ...data, groups: [...data.groups, { name: '투미', slug: '투미', ais: ['a'], weeks: null, recent: null }] };
+  const kept = (await open('/parents/투미', () => Response.json(less))).body;
+  assert.match(kept, /value="투미" checked/);
+  assert.doesNotMatch(kept, /투미 말고/);
+  const crowded = (await open('/parents/정관장', () => Response.json(less))).body;
+  assert.doesNotMatch(crowded, /name="pick" value="정관장"/);
+});

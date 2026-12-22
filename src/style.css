@@ -101,6 +101,17 @@ button:hover, .button:hover { background: #3a3a3a; }
 .answers li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); }
 .answers .said { color: var(--ink); }
 .answers .said > span { font-weight: 700; }
+.answers .times { grid-column: 1 / -1; font-size: 0.95rem; }
+.dots { color: var(--ink); }
+table .dots { font-size: 0.85rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+caption { text-align: left; font-weight: 700; padding-bottom: 8px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 8px 9px 0; border-bottom: 1px solid var(--line); }
+thead th { border-bottom: 2px solid var(--ink); }
+caption small { font-weight: 400; }
+tbody th { font-weight: 400; overflow-wrap: normal; }
+td { position: relative; }
+.dots { white-space: nowrap; }
 .answers q, .answers small { grid-column: 1 / -1; }
 
 footer { border-top: 1px solid var(--line); padding-block: 24px 48px; font-size: 0.92rem; display: grid; gap: 8px; }

@@ -115,7 +115,7 @@ test('후보에는 뻔한 이름도, 최근 4주에 자주 나온 이름도 넣�
   };
   assert.deepEqual(commonNames(input).map((g) => g.name), ['금전수']);
   assert.deepEqual(candidates(input).map((g) => g.name), ['행운목']);
-  assert.deepEqual(candidates(input)[0].recent, { count: 1, total: 24, atLeast: false });
+  assert.deepEqual(candidates(input)[0].recent, { count: 1, total: 24, atLeast: false, byAi: { a: { count: 1, total: 24 } } });
   assert.equal(candidates(input, { skip: /행운목/ }).length, 0);
 });
 
@@ -154,7 +154,7 @@ test('뻔해진 품목은 브랜드가 달라도 빼고, 같은 문장은 한 �
     { id: 'c', text: '홍삼정을 드려요.' }, { id: 'd', text: '홍삼 세트도 있어요.' }, { id: 'e', text: '' },
   ];
   const groups = groupByBrand([response('a', '참다한'), response('b', '코렐', '락앤락')]);
-  assert.deepEqual(candidates({ groups, answers }, { items: ['홍삼'] }).map((g) => g.name), ['코렐']);
+  assert.deepEqual(candidates({ groups, answers }, { items: [{ name: '홍삼', also: ['흑삼'] }] }).map((g) => g.name), ['코렐']);
   assert.deepEqual(candidates({ groups, answers }, { avoid: '코렐' }).map((g) => g.name), ['참다한', '락앤락']);
 });
 
@@ -164,4 +164,24 @@ test('4주 동안 한 AI만 거듭 꺼낸 이름을 찾고, 다른 AI가 한 번
   const cells = [cell('에트로', 'a', 4), cell('에트로', 'b', 0), cell('구찌', 'a', 4), cell('구찌', 'b', 1)];
   assert.deepEqual(loneNames(groupByBrand([response('a', '에트로', '구찌')], { entities, cells })).map((g) => [g.name, g.only]), [['에트로', { by: 'a', count: 4, total: 4 }]]);
   assert.equal(loneNames(groupByBrand([response('a', '에트로'), { ...response('b'), response_text: '에트로도 좋아요.' }], { entities, cells })).length, 0);
+});
+
+test('4주 횟수는 이번 주에 센 수와 어긋나지 않고, 전부 나왔으면 "이상"을 붙이지 않는다', () => {
+  const entities = [{ id: 'x', name: '정관장', slug: 'x' }, { id: 'y', name: '정관장 에브리타임', slug: 'y' }];
+  const cell = (entity_id, model_id, mentions) => ({ entity_id, model_id, mentions, trials: 1 });
+  const [g] = groupByBrand([response('a', '정관장'), { ...response('b'), response_text: '정관장이 좋아요.' }], { entities, cells: [cell('x', 'a', 1), cell('y', 'a', 1), cell('x', 'b', 0)] });
+  assert.deepEqual(g.recent, { count: 2, total: 2, atLeast: false, byAi: { a: { count: 1, total: 1 }, b: { count: 1, total: 1 } } });
+});
+
+test('"흑삼"을 못 찾으면 "흑삼단"을 알려 주고, 술처럼 넓은 말은 판정하지 않는다', () => {
+  assert.deepEqual(ask('흑삼', '한뿌리 흑삼단 침향환이에요.').similar, ['흑삼단']);
+  assert.equal(ask('술', '술을 좋아하는 분께 드려요.'), null);
+});
+
+test('제목만 함께 쓴 설명은 추천 이유로 쓰고, "자주 하는"을 인기라는 뜻으로 읽지 않는다', () => {
+  const names = ['스케쳐스', '코오롱스포츠', '사라사'];
+  assert.equal(reason('스케쳐스 / 코오롱스포츠: 발이 편한 워킹화는 활동량이 많은 분께 실용적인 선물이 됩니다.', '스케쳐스', names).text, '발이 편한 워킹화는 활동량이 많은 분께 실용적인 선물이 됩니다.');
+  assert.equal(reason('스케쳐스 / 코오롱스포츠: 발이 편한 워킹화는 활동량이 많은 분께 실용적인 선물이 됩니다.', '코오롱스포츠', names), null);
+  assert.ok(reason('사라사: 발색이 선명해 노트 정리를 자주 하는 사람에게 선물하기 좋습니다.', '사라사', names));
+  assert.equal(reason('사라사: 명절 선물 목록에 자주 올라옵니다. 많은 분이 고릅니다.', '사라사', names), null);
 });

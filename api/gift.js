@@ -1,7 +1,7 @@
 import { SCENES } from '../lib/scenes.js';
 import { groupByBrand } from '../lib/overlap.js';
+import { genrank } from '../lib/genrank.js';
 
-const BASE = 'https://www.genrank.com/api/v2';
 const WEEKS = 9;
 
 const AI_NAMES = {
@@ -11,15 +11,6 @@ const AI_NAMES = {
 };
 const PROVIDER_NAMES = { anthropic: 'Claude', google: 'Gemini', openai: 'ChatGPT' };
 const aiName = (model) => AI_NAMES[model.model_id] ?? PROVIDER_NAMES[model.model_id.split('/')[0]] ?? model.name;
-
-async function genrank(path) {
-  const response = await fetch(`${BASE}${path}`, {
-    headers: { Authorization: `Bearer ${process.env.GENRANK_API_KEY}` },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error(`GenRank ${response.status} ${path}`);
-  return response.json();
-}
 
 const json = (body, status, cache) =>
   Response.json(body, { status, headers: { 'Cache-Control': cache } });
@@ -40,7 +31,7 @@ export async function GET(request) {
       question: results.question.text,
       week: results.week_start,
       historyWeeks: history ? new Set(history.points.map((p) => p.week_start)).size : 0,
-      groups: groupByBrand(answered, history ?? undefined),
+      groups: groupByBrand(answered, { history: history ?? undefined, entities: results.entities ?? [], cells: results.cells_4w?.cells ?? [] }),
       answers: answered.map((r) => ({
         id: r.model_id,
         name: aiName(results.models.find((m) => m.model_id === r.model_id) ?? { model_id: r.model_id, name: r.model_id }),

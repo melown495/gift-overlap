@@ -37,5 +37,5 @@ test('출처·이름·주별 기록이 비어도 나머지 결과는 보여 준�
   assert.equal(status, 200);
   assert.equal(body.answers.length, 2);
   assert.equal(body.historyWeeks, 0);
-  assert.equal(body.groups[0].ais.length, 1);
+  assert.equal(body.groups[0].ais.length, 2);
 });

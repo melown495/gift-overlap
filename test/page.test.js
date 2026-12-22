@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GET } from '../api/page.js';
+
+const answers = ['a', 'b', 'c'].map((id) => ({ id, name: `AI ${id}`, text: '정관장을 추천해요.', sources: [] }));
+const data = { question: '질문', week: '2026-12-20', historyWeeks: 9, groups: [{ name: '정관장', slug: '정관장', ais: ['a', 'b', 'c'], weeks: 9, recent: null }], answers };
+
+async function open(path, reply = () => Response.json(data)) {
+  const { fetch } = globalThis;
+  const { error } = console;
+  globalThis.fetch = async (url) => reply(String(url));
+  console.error = () => {};
+  try {
+    const response = await GET({ url: `http://localhost${path}` });
+    return { status: response.status, headers: response.headers, body: await response.text() };
+  } finally {
+    globalThis.fetch = fetch;
+    console.error = error;
+  }
+}
+
+test('첫 HTML에 뺀 이름, 측정 주, 출처가 들어 있다', async () => {
+  const { status, body } = await open('/parents');
+  assert.equal(status, 200);
+  assert.match(body, /<s>정관장<\/s>/);
+  assert.match(body, /2026년 12월 20일 주 측정/);
+  assert.match(body, /출처: <a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/products-best-general-2">/);
+});
+
+test('사용자가 넣은 말은 태그로 읽히지 않는다', async () => {
+  const { body } = await open(`/parents/${encodeURIComponent('<img src=x onerror=1>"')}`);
+  assert.doesNotMatch(body, /<img/);
+  assert.match(body, /&lt;img/);
+});
+
+test('Vercel이 넘긴 path로도 같은 화면을 연다', async () => {
+  const { body } = await open(`/api/page?path=${encodeURIComponent('parents/정관장')}`);
+  assert.match(body, /AI 3곳 중 3곳이 ‘정관장’/);
+});
+
+test('검색은 선물 주소로 옮기고, 없는 주소는 404, 데이터 오류는 저장하지 않는다', async () => {
+  assert.equal((await open(`/parents?gift=${encodeURIComponent('홍삼')}`)).headers.get('location'), `/parents/${encodeURIComponent('홍삼')}`);
+  assert.equal((await open('/constructor')).status, 404);
+  assert.equal((await open('/%E0%A4%A')).status, 404);
+  const failed = await open('/parents', () => new Response('', { status: 502 }));
+  assert.equal(failed.status, 502);
+  assert.equal(failed.headers.get('cache-control'), 'no-store');
+});
+
+test('첫 화면은 데이터를 못 불러와도 상황을 고를 수 있다', async () => {
+  const { status, body } = await open('/', () => new Response('', { status: 429 }));
+  assert.equal(status, 200);
+  assert.match(body, /href="\/whisky"/);
+});

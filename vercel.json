@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/:path((?!api/|assets/|og/).*)", "destination": "/api/page?path=:path" }]
+}

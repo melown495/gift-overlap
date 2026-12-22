@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { brandName, findGift, groupByBrand, level, quote, rareNames } from '../lib/overlap.js';
+import { brandName, candidates, commonNames, findGift, groupByBrand, level, quote, reason } from '../lib/overlap.js';
 
 const response = (model_id, ...names) => ({ model_id, entities: names.map((name) => ({ id: name, name })) });
 const responses = [
@@ -31,11 +31,11 @@ test('단어 중간이나 다른 영어 단어에 걸린 말은 묶지 않는다
 });
 
 test('브랜드는 묶은 이름으로, 품목은 답변 원문으로 찾는다', () => {
-  assert.deepEqual(findGift('정관장 홍삼정', data), { name: '정관장', kind: 'brand', ais: data.groups[0].ais, weeks: null });
-  assert.equal(findGift('홍 삼', data).ais.length, 2);
-  assert.equal(findGift('홍 삼', data).kind, 'word');
+  assert.equal(findGift('정관장 홍삼정', data).name, '정관장');
+  assert.equal(findGift('정관장 홍삼정', data).kind, 'brand');
+  assert.equal(findGift('홍삼', data).ais.length, 2);
+  assert.equal(findGift('홍삼', data).kind, 'word');
   assert.equal(findGift('낚싯대', data).ais.length, 0);
-  assert.equal(findGift('홍', data), null);
 });
 
 test('판정은 답한 AI 수에 대한 비율로 한다', () => {
@@ -62,10 +62,61 @@ test('답변 문장에서 서식을 벗기고 인용한다', () => {
   assert.equal(quote('다른 이야기', '정관장'), null);
 });
 
-test('덜 나온 이름은 다른 답변 원문에 있으면 뺀다', () => {
-  assert.deepEqual(rareNames(data).map((g) => g.name), ['구찌']);
-  const mentioned = { ...data, answers: data.answers.map((a) => ({ ...a, text: `${a.text} 구찌` })) };
-  assert.equal(rareNames(mentioned).length, 0);
+const ask = (query, ...texts) => findGift(query, { groups: [], answers: texts.map((text, i) => ({ id: `ai${i}`, text })) });
+
+test('GenRank가 이름으로 뽑지 않은 답변도 문장에 이름이 있으면 센다', () => {
+  const groups = groupByBrand([response('a', '삼성전자'), { ...response('b'), response_text: '삼성 갤럭시워치는 어떨까요.' }, { ...response('c'), response_text: '인삼 성분입니다.' }]);
+  assert.deepEqual(groups[0].ais, ['a', 'b']);
+});
+
+test('단어가 다르면 세지 않는다', () => {
+  assert.equal(ask('삼성', '인삼 성분을 담았습니다.', '삼성 갤럭시워치는 어떨까요.').ais.length, 1);
+  assert.equal(ask('가나', '가나슈는 온도에 약해요.').ais.length, 0);
+  assert.equal(brandName('헤라클레스'), '헤라클레스');
+  assert.equal(brandName('빌리프'), '빌리프');
+  assert.equal(brandName('코치닐'), '코치닐');
+});
+
+test('"세트" 같은 꼬리말은 떼고, 추천하지 않은 문장은 빼고 센다', () => {
+  assert.equal(ask('홍삼 세트', '홍삼을 추천해요.').ais.length, 1);
+  assert.equal(ask('만년필', '만년필이나 고급 필기구는 포함되지 않았습니다.').ais.length, 0);
+});
+
+test('한 글자 선물은 찾고, 선물이 아닌 말은 판정하지 않는다', () => {
+  assert.equal(ask('난', '난은 개업 선물로 좋아요.', '난이도가 낮아요.').ais.length, 1);
+  assert.equal(ask('건강', '건강을 챙기세요.'), null);
+  assert.equal(ask('세트', '세트가 있어요.'), null);
+});
+
+test('못 찾으면 답변에 나온 비슷한 말을 알려 준다', () => {
+  assert.deepEqual(ask('안마의자', '안마기가 인기예요.').similar, ['안마기']);
+});
+
+test('인용문에서 추적용 문자열과 쇼핑 링크를 지운다', () => {
+  assert.equal(quote('정관장 _RLAma_-KLqymqtsP7u-r0QU_35 특유의 포장입니다.', '정관장'), '정관장 특유의 포장입니다.');
+  assert.equal(quote('[[정원삼] 홍삼정 365](https://example.com/a?b=c)', '정원삼'), '정원삼 홍삼정 365');
+});
+
+test('추천 이유는 이름만 늘어놓은 줄이 아니라 설명하는 문장에서 뽑는다', () => {
+  assert.equal(reason('* **K2 / 디스커버리 (아웃도어):**\n  * **특징:** 기능성 바람막이와 등산화가 산책에 잘 맞습니다.', 'K2', ['K2', '디스커버리']).text, '기능성 바람막이와 등산화가 산책에 잘 맞습니다.');
+  assert.equal(reason('| **행운목** | 행운 | 잎이 풍성해 매장 분위기를 살려 줍니다. |', '행운목', []).text, '행운 · 잎이 풍성해 매장 분위기를 살려 줍니다.');
+  assert.equal(reason('정관장, 구찌, 버버리가 있습니다.', '구찌', ['정관장', '구찌', '버버리']), null);
+});
+
+test('후보에는 뻔한 이름도, 최근 4주에 자주 나온 이름도 넣지 않는다', () => {
+  const models = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const text = (name) => `${name}은 잎이 풍성해서 매장 분위기를 화사하게 살려 줍니다.`;
+  const said = { a: ['금전수', '행운목', '호접란'], b: ['금전수'], c: ['금전수'], d: [], e: [], f: [] };
+  const responses = models.map((id) => response(id, ...said[id]));
+  const cells = [['행운목', 1], ['호접란', 12]].map(([entity_id, mentions]) => ({ entity_id, model_id: 'a', mentions, trials: 24 }));
+  const input = {
+    groups: groupByBrand(responses, { cells, entities: ['금전수', '행운목', '호접란'].map((id) => ({ id, name: id, slug: id })) }),
+    answers: models.map((id) => ({ id, text: said[id].map(text).join('\n') })),
+  };
+  assert.deepEqual(commonNames(input).map((g) => g.name), ['금전수']);
+  assert.deepEqual(candidates(input).map((g) => g.name), ['행운목']);
+  assert.deepEqual(candidates(input)[0].recent, { count: 1, total: 24, atLeast: false });
+  assert.equal(candidates(input, /행운목/).length, 0);
 });
 
 test('주별 기록은 언급된 주만 센다', () => {
@@ -78,5 +129,5 @@ test('주별 기록은 언급된 주만 센다', () => {
       { week_start: '2026-12-06', entity_id: 'a', mentioned: false },
     ],
   };
-  assert.equal(groupByBrand(responses, history)[0].weeks, 2);
+  assert.equal(groupByBrand(responses, { history })[0].weeks, 2);
 });

@@ -197,6 +197,8 @@ test('이미 드린 선물은 품목으로 적거나 자세히 적어도 빠지�
   const left = (...avoid) => candidates({ groups, answers }, { avoid }).map((g) => g.name);
   assert.deepEqual(left(), ['발란스핏', '스케쳐스']);
   assert.deepEqual(left('안마기'), ['스케쳐스']);
+  assert.deepEqual(left('마사지기'), ['스케쳐스']);
+  assert.deepEqual(left('운동화'), ['발란스핏']);
   assert.deepEqual(left('스케쳐스 고워크'), ['발란스핏']);
   assert.deepEqual(left('안마기', '스케쳐스'), []);
   assert.deepEqual(left('선물', '세트'), ['발란스핏', '스케쳐스']);

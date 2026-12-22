@@ -92,6 +92,8 @@ button:hover, .button:hover { background: #3a3a3a; }
 .plain:hover { background: var(--yellow); }
 
 .check { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.given { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.given label { font-weight: 700; }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; min-width: 0; }
 .others { display: flex; flex-wrap: wrap; gap: 0 18px; }

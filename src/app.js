@@ -16,7 +16,7 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest('a[href^="/"]');
   if (link && !link.target && !event.defaultPrevented && !(event.ctrlKey || event.metaKey || event.shiftKey)) wait();
 });
-document.querySelector('.check')?.addEventListener('submit', wait);
+document.querySelectorAll('.check, #given').forEach((el) => el.addEventListener('submit', wait));
 addEventListener('pageshow', () => { clearTimeout(slow); $('loading').textContent = ''; });
 
 const korean = (day) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
@@ -45,7 +45,7 @@ if (form) {
       $('plan').textContent = day.validity.rangeUnderflow ? '지난 날짜예요. 오늘이나 그 뒤로 골라 주세요.' : '날짜를 고르면 주문할 날을 잡아 드려요.';
       return;
     }
-    const event = calendarEvent({ gift, scene: form.dataset.scene, giftDay: day.value, today, url: `${location.origin}/${form.dataset.id}/${encodeURIComponent(gift)}` });
+    const event = calendarEvent({ gift, scene: form.dataset.scene, giftDay: day.value, today, url: `${location.origin}/${form.dataset.id}/${encodeURIComponent(gift)}${form.dataset.not && `?not=${encodeURIComponent(form.dataset.not)}`}` });
     $('plan').textContent = event.day === today
       ? '일주일이 안 남았어요. 오늘 주문하는 일정으로 담아요.'
       : `${korean(event.day)}에 주문하는 일정으로 담아요. 그날 다시 열면 그 주 답변으로 겹치는지 볼 수 있어요.`;

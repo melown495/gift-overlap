@@ -155,7 +155,7 @@ test('뻔해진 품목은 브랜드가 달라도 빼고, 같은 문장은 한 �
   ];
   const groups = groupByBrand([response('a', '참다한'), response('b', '코렐', '락앤락')]);
   assert.deepEqual(candidates({ groups, answers }, { items: [{ name: '홍삼', also: ['흑삼'] }] }).map((g) => g.name), ['코렐']);
-  assert.deepEqual(candidates({ groups, answers }, { avoid: '코렐' }).map((g) => g.name), ['참다한', '락앤락']);
+  assert.deepEqual(candidates({ groups, answers }, { avoid: ['코렐'] }).map((g) => g.name), ['참다한', '락앤락']);
 });
 
 test('4주 동안 한 AI만 거듭 꺼낸 이름을 찾고, 다른 AI가 한 번이라도 꺼냈으면 뺀다', () => {
@@ -189,4 +189,15 @@ test('제목만 함께 쓴 설명은 추천 이유로 쓰고, "자주 하는"을
 test('제목과 이름이 앞에 붙은 문장은 설명만 남기고, 있다고만 한 문장은 추천 이유로 쓰지 않는다', () => {
   assert.equal(reason('- **합리적인 가격: 밀크마일.** 가격이 저렴하면서 디자인이 귀여워 여러 벌 챙기기 좋습니다.', '밀크마일', ['밀크마일']).text, '가격이 저렴하면서 디자인이 귀여워 여러 벌 챙기기 좋습니다.');
   assert.equal(reason('2만 원대: 헤트라스 5종 세트가 있습니다.', '헤트라스 5종 세트', ['헤트라스 5종 세트']), null);
+});
+
+test('이미 드린 선물은 품목으로 적거나 자세히 적어도 빠지고, 뜻 없는 말은 아무것도 빼지 않는다', () => {
+  const answers = [{ id: 'a', text: '발란스핏은 온열 기능이 있는 안마기라 허리가 뻐근한 분께 좋습니다.' }, { id: 'b', text: '스케쳐스는 발이 편한 워킹화라 산책을 즐기는 분께 좋습니다.' }, { id: 'c', text: '' }];
+  const groups = [{ name: '발란스핏', ais: ['a'] }, { name: '스케쳐스', ais: ['b'] }];
+  const left = (...avoid) => candidates({ groups, answers }, { avoid }).map((g) => g.name);
+  assert.deepEqual(left(), ['발란스핏', '스케쳐스']);
+  assert.deepEqual(left('안마기'), ['스케쳐스']);
+  assert.deepEqual(left('스케쳐스 고워크'), ['발란스핏']);
+  assert.deepEqual(left('안마기', '스케쳐스'), []);
+  assert.deepEqual(left('선물', '세트'), ['발란스핏', '스케쳐스']);
 });

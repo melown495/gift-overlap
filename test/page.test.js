@@ -85,3 +85,16 @@ test('보내 준 선물은 덜 겹치면 고른 채로 열고, 겹치면 다른 
   const crowded = (await open('/parents/정관장', () => Response.json(less))).body;
   assert.doesNotMatch(crowded, /name="pick" value="정관장"/);
 });
+
+test('이미 드린 선물을 주소로 받아 후보에서 빼고 알려 준다', async () => {
+  const texts = ['발란스핏은 온열 기능이 있는 안마기라 허리가 뻐근한 분께 좋습니다.', '스케쳐스는 발이 편한 워킹화라 산책을 즐기는 분께 좋습니다.', '정관장을 추천해요.'];
+  const reply = () => Response.json({ ...data, groups: [{ name: '발란스핏', ais: ['a'], recent: null }, { name: '스케쳐스', ais: ['b'], recent: null }], answers: answers.map((a, i) => ({ ...a, text: texts[i] })) });
+  const picks = (body) => [...body.matchAll(/name="pick" value="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(picks((await open('/parents', reply)).body), ['발란스핏', '스케쳐스']);
+  const { body } = await open(`/parents?not=${encodeURIComponent('안마기, 없는이름')}`, reply);
+  assert.deepEqual(picks(body), ['스케쳐스']);
+  assert.match(body, /빠진 후보: <s>발란스핏<\/s>/);
+  assert.match((await open(`/parents?not=${encodeURIComponent('없는이름')}`, reply)).body, /원래 후보에 없어서/);
+  assert.match((await open(`/parents?not=${encodeURIComponent('안마기,스케쳐스')}`, reply)).body, /남은 후보가 없어요/);
+  assert.doesNotMatch((await open(`/parents?not=${encodeURIComponent('"><img src=x>')}`, reply)).body, /<img/);
+});

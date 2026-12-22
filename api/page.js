@@ -2,7 +2,7 @@ import { SCENES } from '../lib/scenes.js';
 import { commonNames, findGift, groupByBrand, loneNames } from '../lib/overlap.js';
 import { aiName, genrank } from '../lib/genrank.js';
 import { html } from '../lib/html.js';
-import { MAX_LENGTH, giftPage, homePage, messagePage, scenePage } from '../lib/views.js';
+import { MAX_GIVEN, MAX_LENGTH, giftPage, homePage, messagePage, scenePage } from '../lib/views.js';
 
 const BUILT = html`<link rel="stylesheet" href="/assets/app.css"><script type="module" src="/assets/app.js"></script>`;
 const DEV = html`<script type="module" src="/src/app.js"></script>`;
@@ -39,11 +39,13 @@ function route(request) {
     parts = ['?'];
   }
   const [id = '', ...rest] = parts;
-  return { url, id, gift: rest.join('/').trim().slice(0, MAX_LENGTH), asked: (url.searchParams.get('gift') ?? '').trim().slice(0, MAX_LENGTH) };
+  // 이미 드린 선물. 쉼표로 여러 개를 받는다.
+  const given = (url.searchParams.get('not') ?? '').split(/[,，、]/).map((name) => name.trim().slice(0, MAX_LENGTH)).filter(Boolean).slice(0, MAX_GIVEN);
+  return { url, id, given, gift: rest.join('/').trim().slice(0, MAX_LENGTH), asked: (url.searchParams.get('gift') ?? '').trim().slice(0, MAX_LENGTH) };
 }
 
 export async function GET(request) {
-  const { url, id, gift, asked } = route(request);
+  const { url, id, gift, given, asked } = route(request);
   // 상황 데이터는 CDN에 저장된 /api/gift에서 읽어 GenRank.com을 다시 부르지 않는다.
   const origin = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : url.origin;
   const page = { origin, assets: process.env.VERCEL ? BUILT : DEV };
@@ -64,7 +66,7 @@ export async function GET(request) {
     const response = await fetch(`${origin}/api/gift?scene=${id}`, { signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw new Error(`/api/gift ${response.status}`);
     const data = await response.json();
-    return respond(gift ? giftPage({ ...page, id, gift, found: findGift(gift, data), data }) : scenePage({ ...page, id, data }), 200, FRESH);
+    return respond(gift ? giftPage({ ...page, id, gift, given, found: findGift(gift, data), data }) : scenePage({ ...page, id, given, data }), 200, FRESH);
   } catch (error) {
     console.error(error);
     return respond(messagePage({ ...page, title: '잠시 쉬는 중이에요', text: 'GenRank.com 데이터를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.', link: { href: `/${id}`, label: '다시 열기' } }), 502, 'no-store');

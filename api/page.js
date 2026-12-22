@@ -64,3 +64,9 @@ export async function GET(request) {
     return respond(messagePage({ ...page, title: '잠시 쉬는 중이에요', text: 'GenRank.com 데이터를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.', link: { href: `/${id}`, label: '다시 열기' } }), 502, 'no-store');
   }
 }
+
+// 주소가 열리는지만 보는 검사 도구와 검색 로봇은 HEAD로 요청한다.
+export async function HEAD(request) {
+  const { status, headers } = await GET(request);
+  return new Response(null, { status, headers });
+}

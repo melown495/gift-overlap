@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GET } from '../api/page.js';
+import { GET, HEAD } from '../api/page.js';
 
 const answers = ['a', 'b', 'c'].map((id) => ({ id, name: `AI ${id}`, text: '정관장을 추천해요.', sources: [] }));
 const data = { question: '질문', week: '2026-12-20', historyWeeks: 9, groups: [{ name: '정관장', slug: '정관장', ais: ['a', 'b', 'c'], weeks: 9, recent: null }], answers };
@@ -51,4 +51,10 @@ test('첫 화면은 데이터를 못 불러와도 상황을 고를 수 있다', 
   const { status, body } = await open('/', () => new Response('', { status: 429 }));
   assert.equal(status, 200);
   assert.match(body, /href="\/whisky"/);
+});
+
+test('HEAD 요청에도 주소가 열린다고 답한다', async () => {
+  const response = await HEAD({ url: 'http://localhost/constructor' });
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), '');
 });

@@ -47,14 +47,19 @@ header .summary { font-size: 1.25rem; font-weight: 700; }
 .struck s { font-size: 1.5rem; font-weight: 800; }
 .struck small { font-size: 0.95rem; }
 
+#loading:not(:empty) { position: fixed; z-index: 1; inset: auto 0 0; padding: 14px 20px; background: var(--ink); color: #fff; font-weight: 700; text-align: center; }
+
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 52px; padding-block: 40px 60px; }
 section, nav, .picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .picker { gap: 44px; }
 
-.scenes a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; padding: 13px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-.scenes li:first-child a { border-top: 2px solid var(--ink); }
+.scenes li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+.scenes li:first-child { border-top: 2px solid var(--ink); }
+.scenes li > a:first-child { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; padding: 13px 0; text-decoration: none; }
+.scenes .origin { padding: 13px 0; color: var(--muted); font-size: 0.9rem; }
 .scenes strong { font-size: 1.25rem; }
-.scenes span { color: var(--muted); }
+/* 작은 글자는 줄이 글자를 가리지 않게 얇게 긋는다. */
+.scenes s { text-decoration-thickness: 2px; text-decoration-color: rgb(217 43 28 / 0.7); }
 .scenes s + s { margin-left: 6px; }
 .scenes a:hover strong, .struck a:hover s { background: var(--ink); color: var(--yellow); }
 
@@ -64,8 +69,13 @@ section, nav, .picker { display: grid; grid-template-columns: minmax(0, 1fr); ga
 .picks input { width: 22px; height: 22px; margin: 0; }
 .picks strong { font-size: 1.35rem; line-height: 1.35; }
 .picks q { grid-column: 2; font-size: 1.05rem; }
+.picks .but { font-size: 0.95rem; color: var(--muted); }
 .picks .facts { padding-left: 38px; margin-top: 6px; }
-.picks li:has(:checked) strong { background: linear-gradient(transparent 55%, var(--yellow) 55%); justify-self: start; }
+.picks li:has(:checked) strong { box-shadow: inset 0 -0.6em var(--yellow); justify-self: start; }
+.lone li { display: grid; gap: 2px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.lone li:first-child { border-top: 2px solid var(--ink); }
+.lone a { justify-self: start; }
+.lone strong { font-size: 1.25rem; }
 details .picks { margin-top: 8px; }
 summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
 .source, .facts, .answers small { color: var(--muted); font-size: 0.9rem; }

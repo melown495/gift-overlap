@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { brandName, candidates, commonNames, findGift, groupByBrand, level, quote, reason } from '../lib/overlap.js';
+import { brandName, candidates, commonNames, findGift, groupByBrand, level, loneNames, quote, reason } from '../lib/overlap.js';
 
 const response = (model_id, ...names) => ({ model_id, entities: names.map((name) => ({ id: name, name })) });
 const responses = [
@@ -98,7 +98,7 @@ test('인용문에서 추적용 문자열과 쇼핑 링크를 지운다', () => 
 });
 
 test('추천 이유는 이름만 늘어놓은 줄이 아니라 설명하는 문장에서 뽑는다', () => {
-  assert.equal(reason('* **K2 / 디스커버리 (아웃도어):**\n  * **특징:** 기능성 바람막이와 등산화가 산책에 잘 맞습니다.', 'K2', ['K2', '디스커버리']).text, '기능성 바람막이와 등산화가 산책에 잘 맞습니다.');
+  assert.equal(reason('* **K2 (아웃도어):**\n  * **특징:** 기능성 바람막이와 등산화가 산책에 잘 맞습니다.', 'K2', ['K2', '디스커버리']).text, '기능성 바람막이와 등산화가 산책에 잘 맞습니다.');
   assert.equal(reason('| **행운목** | 행운 | 잎이 풍성해 매장 분위기를 살려 줍니다. |', '행운목', []).text, '행운 · 잎이 풍성해 매장 분위기를 살려 줍니다.');
   assert.equal(reason('정관장, 구찌, 버버리가 있습니다.', '구찌', ['정관장', '구찌', '버버리']), null);
 });
@@ -116,7 +116,7 @@ test('후보에는 뻔한 이름도, 최근 4주에 자주 나온 이름도 넣�
   assert.deepEqual(commonNames(input).map((g) => g.name), ['금전수']);
   assert.deepEqual(candidates(input).map((g) => g.name), ['행운목']);
   assert.deepEqual(candidates(input)[0].recent, { count: 1, total: 24, atLeast: false });
-  assert.equal(candidates(input, /행운목/).length, 0);
+  assert.equal(candidates(input, { skip: /행운목/ }).length, 0);
 });
 
 test('주별 기록은 언급된 주만 센다', () => {
@@ -130,4 +130,38 @@ test('주별 기록은 언급된 주만 센다', () => {
     ],
   };
   assert.equal(groupByBrand(responses, { history })[0].weeks, 2);
+});
+
+test('"홍삼정"은 홍삼으로 세고, "가나슈"는 가나로 세지 않는다', () => {
+  assert.equal(ask('홍삼', '정관장 홍삼정, 에브리타임이 있어요.', '홍삼톤을 추천해요.').ais.length, 2);
+  assert.equal(ask('가나', '가나슈는 온도에 약해요.').ais.length, 0);
+});
+
+test('추천 이유 바로 뒤의 단서를 함께 보여 준다', () => {
+  const why = reason('참다한은 파우치형이라 포장이 넉넉한 제품을 찾을 때 좋아요. 다만 일반식품으로 분류돼 있어요.', '참다한', ['참다한', '정관장']);
+  assert.equal(why.but, '다만 일반식품으로 분류돼 있어요.');
+});
+
+test('다른 이름이 섞이거나 겹친다는 뜻인 문장은 추천 이유로 쓰지 않는다', () => {
+  assert.equal(reason('예산이 제한적이라면 디올이나 티파니의 작은 목걸이가 어울립니다.', '디올', ['디올', '티파니']), null);
+  assert.equal(reason('폴로는 선물로 꾸준히 정답처럼 언급되는 브랜드입니다.', '폴로', ['폴로']), null);
+});
+
+test('뻔해진 품목은 브랜드가 달라도 빼고, 같은 문장은 한 번만 쓴다', () => {
+  const answers = [
+    { id: 'a', text: '참다한은 고려홍삼정을 파우치에 담아서 들고 다니기에 편합니다.' },
+    { id: 'b', text: '홍삼이 좋아요.\n**코렐**: 가볍고 잘 깨지지 않아서 매일 쓰기에 편합니다.\n**락앤락**: 가볍고 잘 깨지지 않아서 매일 쓰기에 편합니다.' },
+    { id: 'c', text: '홍삼정을 드려요.' }, { id: 'd', text: '홍삼 세트도 있어요.' }, { id: 'e', text: '' },
+  ];
+  const groups = groupByBrand([response('a', '참다한'), response('b', '코렐', '락앤락')]);
+  assert.deepEqual(candidates({ groups, answers }, { items: ['홍삼'] }).map((g) => g.name), ['코렐']);
+  assert.deepEqual(candidates({ groups, answers }, { avoid: '코렐' }).map((g) => g.name), ['참다한', '락앤락']);
+});
+
+test('4주 동안 한 AI만 거듭 꺼낸 이름을 찾고, 다른 AI가 한 번이라도 꺼냈으면 뺀다', () => {
+  const entities = ['에트로', '구찌'].map((id) => ({ id, name: id, slug: id }));
+  const cell = (entity_id, model_id, mentions) => ({ entity_id, model_id, mentions, trials: 4 });
+  const cells = [cell('에트로', 'a', 4), cell('에트로', 'b', 0), cell('구찌', 'a', 4), cell('구찌', 'b', 1)];
+  assert.deepEqual(loneNames(groupByBrand([response('a', '에트로', '구찌')], { entities, cells })).map((g) => [g.name, g.only]), [['에트로', { by: 'a', count: 4, total: 4 }]]);
+  assert.equal(loneNames(groupByBrand([response('a', '에트로'), { ...response('b'), response_text: '에트로도 좋아요.' }], { entities, cells })).length, 0);
 });

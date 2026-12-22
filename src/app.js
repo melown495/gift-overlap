@@ -5,6 +5,20 @@ import { calendarEvent, googleUrl, icsText } from '../lib/calendar.js';
 
 const form = document.getElementById('picker');
 const $ = (id) => document.getElementById(id);
+
+// 다음 화면이 늦으면 불러오는 중이라고 알린다. 뒤로 가기로 돌아오면 지운다.
+let slow;
+const wait = () => {
+  clearTimeout(slow);
+  slow = setTimeout(() => { $('loading').textContent = '이번 주 답변을 불러오는 중이에요…'; }, 300);
+};
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="/"]');
+  if (link && !link.target && !event.defaultPrevented && !(event.ctrlKey || event.metaKey || event.shiftKey)) wait();
+});
+document.querySelector('.check')?.addEventListener('submit', wait);
+addEventListener('pageshow', () => { clearTimeout(slow); $('loading').textContent = ''; });
+
 const korean = (day) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
 
 if (form) {

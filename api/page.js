@@ -1,6 +1,6 @@
 import { SCENES } from '../lib/scenes.js';
-import { commonNames, findGift, groupByBrand } from '../lib/overlap.js';
-import { genrank } from '../lib/genrank.js';
+import { commonNames, findGift, groupByBrand, loneNames } from '../lib/overlap.js';
+import { aiName, genrank } from '../lib/genrank.js';
 import { html } from '../lib/html.js';
 import { MAX_LENGTH, giftPage, homePage, messagePage, scenePage } from '../lib/views.js';
 
@@ -15,12 +15,18 @@ async function loadHome() {
   const slugs = Object.values(SCENES).map((s) => s.slug).join(',');
   const { results } = await genrank(`/questions/results?language=ko&slugs=${slugs}`);
   const home = {};
+  const lone = [];
   for (const [id, { slug }] of Object.entries(SCENES)) {
     const result = results.find((r) => r.question.slug === slug);
     const answers = (result?.responses ?? []).filter((r) => r.status === 'ok');
-    home[id] = commonNames({ groups: groupByBrand(answers), answers }).map((g) => g.name);
+    const groups = groupByBrand(answers, { entities: result?.entities, cells: result?.cells_4w?.cells });
+    home[id] = commonNames({ groups, answers }).map((g) => g.name);
+    // 상황마다 하나씩만 보여 준다.
+    const [g] = loneNames(groups);
+    if (g) lone.push({ ...g, id, ai: aiName(g.only.by) });
   }
-  return { home, week: results[0].week_start };
+  lone.sort((a, b) => b.only.count - a.only.count);
+  return { home, lone: lone.slice(0, 5), week: results[0].week_start };
 }
 
 function route(request) {

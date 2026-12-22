@@ -51,10 +51,28 @@ test('첫 화면은 데이터를 못 불러와도 상황을 고를 수 있다', 
   const { status, body } = await open('/', () => new Response('', { status: 429 }));
   assert.equal(status, 200);
   assert.match(body, /href="\/whisky"/);
+  assert.match(body, /불러오지 못했어요/);
+  assert.match(body, /genrank\.com\/ko-kr\/q\/plants-best-general-2/);
 });
 
 test('HEAD 요청에도 주소가 열린다고 답한다', async () => {
   const response = await HEAD({ url: 'http://localhost/constructor' });
   assert.equal(response.status, 404);
   assert.equal(await response.text(), '');
+});
+
+test('첫 화면에 AI 한 곳만 꺼낸 선물을 그 질문의 출처와 함께 보여 준다', async () => {
+  const entities = [{ id: 'e', name: '에트로', slug: '에트로' }];
+  const result = {
+    question: { slug: 'fashion-accessories-best-scarf-2' }, week_start: '2026-12-20', entities,
+    responses: [{ model_id: 'serpapi/naver-ai-mode', status: 'ok', entities, response_text: '에트로' }],
+    cells_4w: { cells: [{ entity_id: 'e', model_id: 'serpapi/naver-ai-mode', mentions: 4, trials: 4 }] },
+  };
+  const { body } = await open('/', () => Response.json({ results: [result] }));
+  assert.match(body, /네이버 AI탭만 최근 4번 중 4번 꺼냈어요/);
+});
+
+test('제목의 조사가 상황 이름의 받침에 맞다', async () => {
+  assert.match((await open('/children/정관장')).body, /어린이날 장난감으로 겹칠까/);
+  assert.match((await open('/parents/정관장')).body, /부모님 선물로 겹칠까/);
 });

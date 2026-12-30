@@ -29,7 +29,10 @@ test('12월 말에 태어난 아기의 털옷 70은 여름을 끼고, 80이 더 
   const c = count(gift);
   assert.ok(c.good < c.all / 3);
   assert.equal(bestSize(gift).size, 80);
-  assert.equal(verdict(gift).swaps[0].value, 80);
+  const v = verdict(gift, [{ name: 'A', type: 'bigger' }, { name: 'B', type: 'months', from: 6, to: 12 }]);
+  assert.match(v.title, /^AI가 권한 60과 80 중\n80을 추운 날에 \d+일/);
+  assert.match(v.text, /^2027년 5월 \d+일쯤부터 12월/);
+  assert.match(verdict({ ...gift, size: 80 }).text, /^2027년 12월 \d+일쯤부터 2028년/);
 });
 
 test('추천 사이즈는 입기 좋은 날에, 아니면 가장 안 맞는 날에 멈춘다', () => {
@@ -48,7 +51,8 @@ test('이미 자란 아기는 선물하는 날부터만 센다', () => {
 
 test('AI가 말한 크기를 사이즈로 옮긴다', () => {
   assert.equal(sizeOf({ type: 'size', from: 75, to: 80 }, gift), 80);
-  assert.equal(sizeOf({ type: 'months', from: 6, to: 12 }, gift), 70);
+  assert.equal(sizeOf({ type: 'months', from: 6, to: 12 }, gift), 80);
+  for (const sex of ['모름', '남아', '여아']) assert.deepEqual([[0, 3], [3, 6], [6, 12]].map(([from, to]) => sizeOf({ type: 'months', from, to }, { sex })), [60, 70, 80]);
   assert.equal(sizeOf({ type: 'bigger' }, gift), 60);
   assert.equal(sizeOf({ type: 'bigger' }, { ...gift, from: 400 }), 80);
 });

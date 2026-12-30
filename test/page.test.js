@@ -52,6 +52,21 @@ test('GenRank.com이 답하지 않아도 옷이 맞는 때는 보여 주고 짧�
   }
 });
 
+test('브랜드 주소는 AI가 한 말을 보여 주고, 답변에 없는 이름은 404', async () => {
+  const { status, body } = await open(`/brand/${encodeURIComponent('밍크뮤')}`);
+  assert.equal(status, 200);
+  assert.match(body, /<h1>밍크뮤<\/h1>/);
+  assert.match(body, /부드러운 소재라/);
+  assert.equal((await open('/brand/x')).status, 404);
+  assert.equal((await open('/brand/x', () => new Response('', { status: 429 }))).status, 503);
+});
+
+test('크기를 권한 AI가 없는 주에도 화면이 나온다', async () => {
+  const { body } = await open('/', () => Response.json({ ...result, responses: [answer('openai/x', '글쎄요.')] }));
+  assert.match(body, /크기를 권한 곳이 없어요/);
+  assert.match(body, /<h2>70 사이즈가 맞는 \d+일 중/);
+});
+
 test('태어난 달 주소 12개는 저마다 다른 표를 보여 주고 GenRank.com을 부르지 않는다', async () => {
   const pages = await Promise.all(Array.from({ length: 12 }, (_, i) => open(`/born/${i + 1}`, () => assert.fail('불렀다'))));
   assert.ok(pages.every((p) => p.status === 200));

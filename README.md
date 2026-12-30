@@ -8,8 +8,8 @@
 
 <p>
 <img src="docs/phone-1.png" width="240" alt="8월 16일, 옷이 맞는데 바깥은 26도예요. 털옷을 입은 아기가 한여름 창가에서 땀을 흘린다">
-<img src="docs/phone-2.png" width="240" alt="80 사이즈로 바꾸면 옷도 날씨도 맞아요. 창밖에 눈이 온다">
-<img src="docs/phone-3.png" width="240" alt="AI가 권한 크기를 이 아기에게 대 본 결과">
+<img src="docs/phone-2.png" width="240" alt="AI가 권한 60과 80 중 80을 추운 날에 114일 입어요. 60, 70, 80을 권한 AI와 함께 견준다">
+<img src="docs/phone-3.png" width="240" alt="80 사이즈로 바꾸면 옷도 날씨도 맞아요. 창밖에 눈이 온다">
 </p>
 
 ## 무엇을 할 수 있나요
@@ -18,13 +18,13 @@
 - 60, 70, 80 사이즈와 털옷, 긴팔, 반팔 가운데 무엇을 가장 오래 입는지 알려 줍니다.
 - AI가 권한 크기("6~12개월용", "75~80호")를 이 아기에게 대 봅니다.
 - 옷을 꺼낼 날을 캘린더에 담고, 받는 부모에게 링크로 보냅니다.
-- 태어난 달마다 표가 있습니다. 예: `/born/1`
+- 태어난 달마다 표가 있습니다. 예: `/born/1`. 이번 주 답변에 나온 브랜드도 주소가 있습니다. 예: `/brand/밍크뮤`
 
 ## 자료를 어떻게 이었나요
 
 | 자료 | 쓰는 곳 |
 |---|---|
-| [GenRank.com](https://www.genrank.com/ko-kr/q/baby-clothing-best-baby-gift) “아기 옷 선물하기 좋은 브랜드 뭐 있어?” 답변 | AI가 권한 크기와 계절 조언, 브랜드와 추천 이유. 매주 바뀝니다 |
+| [GenRank.com](https://www.genrank.com/ko-kr/q/baby-clothing-best-baby-gift) “아기 옷 선물하기 좋은 브랜드 뭐 있어?” 답변. API: `GET /api/v2/questions/baby-clothing-best-baby-gift/results?language=ko` | AI가 권한 크기, 브랜드와 추천 이유. 매주 바뀝니다 |
 | WHO 성장 표준의 키 중앙값 ([질병관리청 성장도표](https://www.data.go.kr/data/15076588/fileData.do)도 세 살 전은 이 표준을 씁니다) | 날마다의 아기 키 |
 | [기상청 기후평년값](https://data.kma.go.kr/climate/average30Years/selectAverage30YearsList.do?pgmNo=188) 1991~2020, 9개 도시 | 그날의 바깥 기온 |
 

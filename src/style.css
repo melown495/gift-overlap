@@ -13,7 +13,10 @@ h2{font-size:23px;line-height:1.35}
 main{position:relative;max-width:430px;margin:auto;padding:16px 20px 0}
 .brand{font-size:14px;line-height:1.4}
 .brand a{font-size:19px;text-decoration:none;margin-right:4px}
-#title{margin-top:8px;min-height:2.36em}
+.ask{display:flex;align-items:center;gap:12px;margin-top:10px;font-weight:700;line-height:1.25}
+.ask small{display:block}
+.ask label{flex:none}
+#title{margin-top:12px;min-height:2.36em}
 #now{font-weight:650;margin-top:4px}
 
 #stage{position:relative;width:350px;height:452px;left:50%;margin:10px 0 0 -175px;touch-action:pan-y;cursor:ew-resize;user-select:none}
@@ -45,9 +48,17 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:44px;height:44px;b
 input[type=range]::-moz-range-thumb{width:36px;height:36px;border-radius:50%;border:4px solid var(--ink);background:var(--sun)}
 
 .card{position:relative;background:var(--cream);color:var(--ink);border-radius:16px;padding:16px 18px 18px;margin-top:8px}
-#who{font-size:14px;font-weight:600}
-#who a{display:inline-block;padding:4px 6px}
-#verdict h2{margin-bottom:4px}
+#verdict h2{white-space:pre-line}
+.sizes{list-style:none;padding:0;margin:10px 0 12px}
+.sizes li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border-top:2px dashed #3a120a40}
+.sizes li.on{border:0;border-radius:12px;background:var(--ink);color:var(--cream)}
+.sizes b{font:400 28px/1 "Black Han Sans",sans-serif}
+.sizes p{line-height:1.35}
+.sizes small{display:block}
+.sizes em{font-style:normal;font-weight:700;font-size:14px;background:var(--sun);color:var(--ink);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.sizes i{font-style:normal;font-weight:700;font-size:14px}
+.sizes button{min-height:44px;padding:4px 12px;border:2px solid var(--ink);border-radius:10px;background:none;font-weight:700;font-size:15px;cursor:pointer}
+.card .source{margin-top:10px}
 .swap{border-top:2px dashed #3a120a40;margin-top:12px;padding-top:12px}
 .swap button,.acts>a,.acts>button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 16px;border:2px solid var(--ink);border-radius:12px;background:none;font-weight:700;text-decoration:none;cursor:pointer}
 .swap button{margin-top:8px;background:var(--sun)}
@@ -81,8 +92,8 @@ input[type=date],select{width:100%;min-height:50px;padding:0 14px;border:0;borde
 .brands{display:grid;gap:14px 40px;margin-top:16px}
 .brands a{font-size:18px;display:inline-block;padding:6px 0}
 .source{margin-top:18px;font-size:14px}
-.months-nav ul{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.months-nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:12px;font-weight:650;text-decoration:none}
+.months-nav ul,.shops{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.months-nav a,.shops a{display:flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:12px;font-weight:650;text-decoration:none}
 .method ul{display:grid;gap:8px;margin-top:10px;max-width:680px;font-size:15px}
 footer{font-size:14px;max-width:680px}
 
@@ -95,6 +106,7 @@ th,td{text-align:left;padding:10px 8px 10px 0;border-bottom:2px dashed #3a120a40
 thead th{white-space:nowrap}
 thead small{display:block;white-space:normal}
 tbody th{font-family:"Black Han Sans";font-weight:400;font-size:22px;line-height:1.2}
+td+td{white-space:nowrap}
 td.best{font-weight:800;text-decoration:underline;text-decoration-color:#d9482b;text-decoration-thickness:4px;text-underline-offset:4px}
 .go{display:inline-flex;align-items:center;min-height:48px;margin:22px 0 40px;padding:8px 20px;border-radius:12px;background:var(--ink);color:var(--cream);font-weight:700;text-decoration:none}
 
@@ -105,4 +117,5 @@ td.best{font-weight:800;text-decoration:underline;text-decoration-color:#d9482b;
   .floor{left:-30px;width:410px;top:398px;height:76px;border-radius:50%}
   .advice,.brands{grid-template-columns:1fr 1fr}
 }
+@media (max-height:720px) and (max-width:899px){#stage{zoom:.72}.floor{left:-60px;width:470px}}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}

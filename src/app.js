@@ -2,12 +2,12 @@ import '@fontsource/black-han-sans';
 import '@fontsource-variable/noto-sans-kr';
 import './style.css';
 import { googleUrl, icsText } from '../lib/calendar.js';
-import { HEIGHT, KINDS, LAST, SIZES, TEMP, clamp, count, dateAt, daysBetween, heightAt, iso, korean, mix, moment, monthsOld, suits, tempAt } from '../lib/fit.js';
-import { shopUrl, shopWords, tryAdvice, verdict } from '../lib/words.js';
+import { HEIGHT, KINDS, LAST, SIZES, TEMP, clamp, count, dateAt, daysBetween, fullDate, heightAt, iso, mix, moment, tempAt } from '../lib/fit.js';
+import { shopUrl, shopWords, tryAdvice, verdict, verdictCard, headline } from '../lib/words.js';
 
 const $ = (id) => document.getElementById(id);
 const OLDEST = 600; // 이보다 큰 아기는 80 사이즈도 곧 작아진다.
-const FARTHEST = 300;
+const FARTHEST = 366; // 열두 달 뒤에 태어날 아기까지
 
 if ($('gift')) start();
 
@@ -29,6 +29,7 @@ function start() {
   if (Object.hasOwn(TEMP, sent.city ?? '')) gift.city = sent.city;
   const link = () => `${location.origin}/#${new URLSearchParams({ b: gift.birth, k: gift.kind, s: gift.size, x: gift.sex, c: gift.city })}`;
 
+  const advice = JSON.parse($('verdict').dataset.adviceList);
   let day = 0;
   let run = 0;
   const windows = [...document.querySelectorAll('.frame img')];
@@ -57,7 +58,6 @@ function start() {
     const gap = h - gift.size;
     const loose = clamp(-(gap + 5) / 15);
     const tight = clamp((gap - 5) / 10);
-    const ok = suits(gift.kind, t);
     document.documentElement.style.setProperty('--wall', colour(t));
 
     // 창밖 계절. 절정인 달에서 멀어지면 사라지고, 겹치는 동안 아래 그림은 다 보인다.
@@ -90,13 +90,11 @@ function start() {
     $('body').style.transform = `scale(${1 + tight * 0.05},${1 - loose * 0.05})`;
     buttons.forEach((b, i) => b.classList.toggle('pop', tight > 0.25 + i * 0.22));
 
-    const when = korean(date);
-    const c = Math.round(t);
-    $('title').textContent = gap < -5 ? `${when},\n아직 옷이 커요` : gap > 5 ? `${when},\n이제 작아졌어요` : ok ? `${when},\n옷도 날씨도 맞아요` : `${when}, 옷이 맞는데\n바깥은 ${c}도예요`;
-    const age = monthsOld(day);
-    $('now').textContent = `${age ? `${age}개월` : '갓 태어난'} 아기 · 키 ${h.toFixed(1)}cm · 바깥 ${c}도`;
+    const { title, now } = headline(gift, day);
+    $('title').textContent = title;
+    $('now').textContent = now;
     $('day').value = day;
-    $('day').setAttribute('aria-valuetext', `${when}, ${age}개월, 키 ${Math.round(h)}cm, 바깥 ${c}도`);
+    $('day').setAttribute('aria-valuetext', `${title.replace('\n', ' ')}. ${now}`);
   }
 
   function setup() {
@@ -121,23 +119,16 @@ function start() {
       return [label];
     }));
 
-    const el = (tag, props) => Object.assign(document.createElement(tag), props);
-    $('verdict').replaceChildren(el('h2', { textContent: v.title }), el('p', { textContent: v.text }), ...v.swaps.map((swap) => {
-      const row = el('div', { className: 'swap' });
-      const button = el('button', { type: 'button', textContent: swap.label });
-      button.addEventListener('click', () => change(swap.key, swap.value));
-      row.append(el('p', { textContent: swap.why }), button);
-      return row;
-    }));
-    const born = gift.birth > today ? '태어날' : '태어난';
-    $('who').firstChild.textContent = `${korean(dateAt(gift.birth, 0))}에 ${born} ${{ 모름: '', 남아: '남자 ', 여아: '여자 ' }[gift.sex]}아기 · ${gift.city} `;
+    // 눌렀던 단추가 다시 그려져도 초점을 잃지 않게 한다.
+    const had = $('verdict').contains(document.activeElement);
+    $('verdict').innerHTML = verdictCard(gift, advice).toString();
+    if (had) $('verdict').querySelector('button').focus();
 
     $('birth').value = gift.birth;
     $('city').value = gift.city;
     for (const key of ['kind', 'size', 'sex']) document.querySelector(`input[name=${key}][value="${gift[key]}"]`).checked = true;
 
     $('shop').href = shopUrl(shopWords(gift.kind, gift.size));
-    for (const a of document.querySelectorAll('[data-brand]')) a.href = shopUrl(shopWords(gift.kind, '', a.dataset.brand));
     for (const p of document.querySelectorAll('[data-advice]')) p.querySelector('span').textContent = tryAdvice(JSON.parse(p.dataset.advice), gift).text;
 
     const first = v.now.firstGood ?? v.now.start;
@@ -148,7 +139,7 @@ function start() {
       const event = { day: iso(at), title: `${gift.kind} ${gift.size} 사이즈 꺼낼 때`, details: `선물 받은 ${gift.kind}이 이때쯤 맞아요. 키를 재고 입혀 보세요.\n${link()}` };
       $('google').href = googleUrl(event);
       $('ics').href = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsText(event))}`;
-      $('plan').textContent = `캘린더에는 ${korean(at)}, 이 옷을 꺼낼 날로 담겨요.`;
+      $('plan').textContent = `캘린더에는 ${fullDate(at)}, 이 옷을 꺼낼 날로 담겨요.`;
     }
     $('shared').textContent = '';
     $('acts').hidden = false;
@@ -194,19 +185,23 @@ function start() {
   });
   const form = $('gift');
   form.addEventListener('submit', (event) => event.preventDefault());
-  form.addEventListener('change', ({ target }) => {
+  $('birth').addEventListener('change', pick);
+  form.addEventListener('change', pick);
+  function pick({ target }) {
     if (target.id === 'city') return change('city', target.value);
     if (target.id !== 'birth') return change(target.name, target.name === 'size' ? Number(target.value) : target.value);
     const ok = okBirth(target.value);
-    $('wrong').textContent = ok ? '' : `${korean(new Date(oldest))}(${oldest.slice(0, 4)}년)부터 ${korean(new Date(farthest))}(${farthest.slice(0, 4)}년) 사이의 날짜를 넣어 주세요.`;
+    $('wrong').textContent = ok ? '' : `${fullDate(new Date(oldest))}부터 ${fullDate(new Date(farthest))} 사이의 날짜를 넣어 주세요.`;
     target.setAttribute('aria-invalid', String(!ok));
     if (!ok) return;
     run++;
     gift.birth = target.value;
     day = 0;
     change('birth', target.value);
-  });
+  }
   document.addEventListener('click', (event) => {
+    const set = event.target.closest('[data-set]');
+    if (set) return change(set.dataset.set, set.dataset.set === 'size' ? Number(set.value) : set.value);
     const tried = event.target.closest('.tried button')?.parentElement;
     if (!tried) return;
     change('size', tryAdvice(JSON.parse(tried.dataset.advice), gift).size);
@@ -229,7 +224,7 @@ function start() {
 
   $('share').addEventListener('click', async () => {
     const { now: c } = verdict(gift);
-    const text = `선물한 ${gift.kind} ${gift.size} 사이즈, ${c.all ? `${korean(dateAt(gift.birth, c.firstGood ?? c.start))}쯤 꺼내 입히면 맞을 거예요.` : '맞는 때를 확인해 보세요.'}`;
+    const text = `선물한 ${gift.kind} ${gift.size} 사이즈, ${c.all ? `${fullDate(dateAt(gift.birth, c.firstGood ?? c.start))}쯤 꺼내 입히면 맞을 거예요.` : '맞는 때를 확인해 보세요.'}`;
     try {
       if (navigator.share) await navigator.share({ text, url: link() });
       else {

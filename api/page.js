@@ -1,76 +1,62 @@
-import { SCENES } from '../lib/scenes.js';
-import { commonNames, findGift, groupByBrand, loneNames } from '../lib/overlap.js';
+import { adviceOf } from '../lib/advice.js';
+import { groupByBrand, reason } from '../lib/answers.js';
+import { iso } from '../lib/fit.js';
 import { aiName, genrank } from '../lib/genrank.js';
 import { html } from '../lib/html.js';
-import { MAX_GIVEN, MAX_LENGTH, giftPage, homePage, messagePage, scenePage } from '../lib/views.js';
+import { bornPage, homePage, messagePage } from '../lib/views.js';
 
+const SLUG = 'baby-clothing-best-baby-gift';
 const BUILT = html`<link rel="stylesheet" href="/assets/app.css"><script type="module" src="/assets/app.js"></script>`;
 const DEV = html`<script type="module" src="/src/app.js"></script>`;
 
 const respond = (body, status, cache) => new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': cache } });
-const FRESH = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
 
-// 상황 12개를 한 번에 받는다. 이 요청은 분당 1건만 되므로 실패하면 이름 없이 보여 주고 1분 뒤 다시 읽는다.
-async function loadHome() {
-  const slugs = Object.values(SCENES).map((s) => s.slug).join(',');
-  const { results } = await genrank(`/questions/results?language=ko&slugs=${slugs}`);
-  const home = {};
-  const lone = [];
-  for (const [id, { slug }] of Object.entries(SCENES)) {
-    const result = results.find((r) => r.question.slug === slug);
-    const answers = (result?.responses ?? []).filter((r) => r.status === 'ok');
-    const groups = groupByBrand(answers, { entities: result?.entities, cells: result?.cells_4w?.cells });
-    home[id] = commonNames({ groups, answers }).map((g) => g.name);
-    // 상황마다 하나씩만 보여 준다.
-    const [g] = loneNames(groups);
-    if (g) lone.push({ ...g, id, ai: aiName(g.only.by) });
-  }
-  lone.sort((a, b) => b.only.count - a.only.count);
-  return { home, lone: lone.slice(0, 5), week: results[0].week_start };
-}
-
-function route(request) {
-  const url = new URL(request.url, 'http://localhost');
-  const path = url.searchParams.get('path') ?? url.pathname;
-  let parts;
-  try {
-    parts = decodeURIComponent(path).split('/').filter(Boolean);
-  } catch {
-    parts = ['?'];
-  }
-  const [id = '', ...rest] = parts;
-  // 이미 드린 선물. 쉼표로 여러 개를 받는다.
-  const given = (url.searchParams.get('not') ?? '').split(/[,，、]/).map((name) => name.trim().slice(0, MAX_LENGTH)).filter(Boolean).slice(0, MAX_GIVEN);
-  return { url, id, given, gift: rest.join('/').trim().slice(0, MAX_LENGTH), asked: (url.searchParams.get('gift') ?? '').trim().slice(0, MAX_LENGTH) };
+async function loadAnswers() {
+  const result = await genrank(`/questions/${SLUG}/results?language=ko`);
+  const answered = result.responses.filter((r) => r.status === 'ok' && r.response_text);
+  if (answered.length === 0) throw new Error('답한 AI가 없음');
+  const groups = groupByBrand(answered, result.entities);
+  const names = groups.map((g) => g.name);
+  const brands = groups.map((g) => ({
+    name: g.name,
+    count: g.ais.length,
+    why: answered.filter((r) => g.ais.includes(r.model_id)).map((r) => reason(r.response_text, g.name, names)?.text).find(Boolean) ?? null,
+  }));
+  return {
+    slug: SLUG,
+    question: result.question.text,
+    week: result.week_start,
+    total: answered.length,
+    advice: answered.map((r) => ({ name: aiName(r.model_id, result.models?.find((m) => m.model_id === r.model_id)?.name), ...adviceOf(r.response_text) })),
+    // 까닭까지 말해 준 이름만, 여러 AI가 꺼낸 순서로.
+    brands: brands.filter((b) => b.why).slice(0, 8),
+  };
 }
 
 export async function GET(request) {
-  const { url, id, gift, given, asked } = route(request);
-  // 상황 데이터는 CDN에 저장된 /api/gift에서 읽어 GenRank.com을 다시 부르지 않는다.
+  const url = new URL(request.url, 'http://localhost');
+  const path = url.searchParams.get('path') ?? url.pathname;
   const origin = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : url.origin;
   const page = { origin, assets: process.env.VERCEL ? BUILT : DEV };
+  const today = iso(new Date(Date.now() + 9 * 36e5)); // 한국 날짜
 
-  if (!id) {
+  if (/^\/?$/.test(path)) {
+    const gift = { birth: today, sex: '모름', city: '서울', kind: '털옷', size: 70, from: 0 };
     try {
-      return respond(homePage({ ...page, ...(await loadHome()) }), 200, 'public, max-age=300, s-maxage=43200, stale-while-revalidate=604800');
+      // 답변은 주 1회 바뀐다. 12시간 저장하면 GenRank.com을 하루 두 번쯤만 부른다.
+      return respond(homePage({ ...page, gift, answers: await loadAnswers() }), 200, 'public, max-age=300, s-maxage=43200, stale-while-revalidate=604800');
     } catch (error) {
       console.error(error);
-      return respond(homePage(page), 200, 'public, max-age=0, s-maxage=60');
+      return respond(homePage({ ...page, gift, answers: null }), 200, 'public, max-age=0, s-maxage=60');
     }
   }
-  if (!Object.hasOwn(SCENES, id)) {
-    return respond(messagePage({ ...page, title: '없는 주소예요', text: '아래에서 고르려는 선물을 눌러 주세요.', link: { href: '/', label: '처음으로' } }), 404, 'public, max-age=0, s-maxage=3600');
+  const month = Number(path.match(/^\/?born\/([1-9]|1[0-2])\/?$/)?.[1]);
+  if (month) {
+    const at = (year) => `${year}-${String(month).padStart(2, '0')}-15`;
+    const year = Number(today.slice(0, 4));
+    return respond(bornPage({ ...page, month, birth: at(year) >= today ? at(year) : at(year + 1) }), 200, 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800');
   }
-  if (asked) return new Response(null, { status: 303, headers: { Location: `/${id}/${encodeURIComponent(asked)}` } });
-  try {
-    const response = await fetch(`${origin}/api/gift?scene=${id}`, { signal: AbortSignal.timeout(20000) });
-    if (!response.ok) throw new Error(`/api/gift ${response.status}`);
-    const data = await response.json();
-    return respond(gift ? giftPage({ ...page, id, gift, given, found: findGift(gift, data), data }) : scenePage({ ...page, id, given, data }), 200, FRESH);
-  } catch (error) {
-    console.error(error);
-    return respond(messagePage({ ...page, title: '잠시 쉬는 중이에요', text: 'GenRank.com 데이터를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.', link: { href: `/${id}`, label: '다시 열기' } }), 502, 'no-store');
-  }
+  return respond(messagePage({ ...page, title: '없는 주소예요', text: '아기 옷이 맞는 때는 첫 화면에서 볼 수 있어요.' }), 404, 'public, max-age=0, s-maxage=3600');
 }
 
 // 주소가 열리는지만 보는 검사 도구와 검색 로봇은 HEAD로 요청한다.

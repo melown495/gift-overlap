@@ -7,7 +7,7 @@ const devServer = {
     server.middlewares.use(async (req, res, next) => {
       const { pathname } = new URL(req.originalUrl, 'http://localhost');
       if (/^\/(@|src\/|lib\/|node_modules\/|.*\.\w+$)/.test(pathname)) return next();
-      const { GET } = await server.ssrLoadModule(pathname === '/api/gift' ? '/api/gift.js' : '/api/page.js');
+      const { GET } = await server.ssrLoadModule('/api/page.js');
       const response = await GET({ url: `http://${req.headers.host}${req.originalUrl}` });
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());

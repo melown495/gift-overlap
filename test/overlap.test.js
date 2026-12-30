@@ -203,3 +203,18 @@ test('이미 드린 선물은 품목으로 적거나 자세히 적어도 빠지�
   assert.deepEqual(left('안마기', '스케쳐스'), []);
   assert.deepEqual(left('선물', '세트'), ['발란스핏', '스케쳐스']);
 });
+
+test('넓은 말은 이름으로 세지 않고, 뺀 이름과 같은 종류도 후보에서 뺀다', () => {
+  const line = (name) => `${name}은 잎이 풍성해서 매장 분위기를 ${name.length}배 화사하게 살려 줍니다.`;
+  const said = { a: ['금전수', '식물', '뱅갈고무나무', '보석금전수'], b: ['돈나무', '식물', '뱅갈고무나무', '고무나무'], c: ['금전수', '식물', '행운목'], d: [] };
+  const input = { groups: groupByBrand(Object.entries(said).map(([id, names]) => response(id, ...names))), answers: Object.entries(said).map(([id, names]) => ({ id, text: names.map(line).join('\n') })) };
+  assert.deepEqual(commonNames(input).map((g) => [g.name, g.ais.length]), [['금전수', 3], ['뱅갈고무나무', 2]]);
+  assert.deepEqual(candidates(input).map((g) => g.name), ['행운목']);
+});
+
+test('값, 할인, 다른 브랜드와 견준 문장은 추천 이유로 쓰지 않고, 앞에 붙은 분류는 뗀다', () => {
+  const why = (text, name) => reason(text, name, [name])?.text ?? null;
+  assert.equal(why('소재 및 가격: 14K 옐로우골드 기준 젬마리나에서 285,000원에 구매할 수 있습니다.', '젬마리나'), null);
+  assert.equal(why('네이처리퍼블릭은 명절 시즌에 1년 중 가장 큰 할인 행사를 자주 합니다.', '네이처리퍼블릭'), null);
+  assert.equal(why('차·먹거리: 오설록 — 차를 즐기시는 분께 부담 없이 선물하기 좋아요.', '오설록'), '차를 즐기시는 분께 부담 없이 선물하기 좋아요.');
+});

@@ -26,10 +26,9 @@ async function loadAnswers() {
       return text ? [{ ai: nameOf(r), text }] : [];
     }),
   }));
-  // 두 이름을 묶어 말한 문장은 어느 한쪽의 까닭이 아니다.
-  const texts = brands.flatMap((b) => b.whys.map((w) => w.ai + w.text));
+  // "밍크뮤·압소바 — …"처럼 묶어 말한 까닭은 누구와 함께 말했는지 밝힌다.
   for (const b of brands) {
-    b.whys = b.whys.filter((w) => texts.filter((t) => t === w.ai + w.text).length === 1);
+    for (const w of b.whys) w.together = brands.filter((o) => o !== b && o.whys.some((x) => x.ai === w.ai && x.text === w.text)).map((o) => o.name);
     b.why = b.whys[0]?.text;
   }
   return {

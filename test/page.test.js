@@ -88,3 +88,12 @@ test('사이트맵에 태어난 달과 이번 주 브랜드 주소가 있다', a
   assert.ok(body.includes(`/brand/${encodeURIComponent('밍크뮤')}</loc>`));
   assert.match((await open('/sitemap.xml', () => new Response('', { status: 500 }))).body, /\/born\/12<\/loc>/);
 });
+
+test('두 브랜드를 묶어 말한 까닭도 양쪽에 남고, 함께 말한 이름을 밝힌다', async () => {
+  const both = { ...result, responses: [answer('openai/x', '밍크뮤·압소바 — 백화점에서 선물세트를 고르기 편해서 직접 보고 전하고 싶을 때 좋아요.', { entities: [{ id: 'e', name: '밍크뮤' }, { id: 'f', name: '압소바' }] })] };
+  for (const [name, other] of [['밍크뮤', '압소바'], ['압소바', '밍크뮤']]) {
+    const { status, body } = await open(`/brand/${encodeURIComponent(name)}`, () => Response.json(both));
+    assert.equal(status, 200);
+    assert.ok(body.includes(`함께 묶어 말한 브랜드: ${other}`));
+  }
+});

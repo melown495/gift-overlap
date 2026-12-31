@@ -3,13 +3,20 @@ import '@fontsource-variable/noto-sans-kr';
 import './style.css';
 import { googleUrl, icsText } from '../lib/calendar.js';
 import { HEIGHT, KINDS, LAST, SIZES, TEMP, clamp, count, dateAt, daysBetween, fullDate, heightAt, iso, mix, moment, tempAt } from '../lib/fit.js';
-import { shopUrl, shopWords, tryAdvice, verdict, verdictCard, headline } from '../lib/words.js';
+import { shopUrl, shopWords, tryAdvice, verdict, verdictCard, headline, weekCard } from '../lib/words.js';
+import { CHART, LEVELS, picture, spot, stitchAt, stitchOf, yearCard } from '../lib/year.js';
 
 const $ = (id) => document.getElementById(id);
 const OLDEST = 600; // 이보다 큰 아기는 80 사이즈도 곧 작아진다.
 const FARTHEST = 366; // 열두 달 뒤에 태어날 아기까지
 
 if ($('gift')) start();
+
+// 서버가 답변을 기다리는 중이라고 보냈으면 잠시 뒤 다시 연다. 세 번까지만.
+if (document.querySelector('[data-slow]')) {
+  const tries = Number(sessionStorage.getItem('slow') ?? 0);
+  if (tries < 3) setTimeout(() => { sessionStorage.setItem('slow', tries + 1); location.reload(); }, 4000);
+} else sessionStorage.removeItem('slow');
 
 function start() {
   const now = new Date();
@@ -22,7 +29,7 @@ function start() {
   const gift = { birth: today, kind: '털옷', size: 70, sex: '모름', city: '서울', plus: 0, from: 0 };
   const KEEP = 'july-wool';
   const keep = (value) => { try { return value ? localStorage.setItem(KEEP, value) : localStorage.getItem(KEEP); } catch { return null; } };
-  const opened = location.hash.length > 1;
+  const opened = /[#&]b=/.test(location.hash);
   const saved = opened ? null : keep();
   const shared = new URLSearchParams(opened ? location.hash.slice(1) : saved ?? '');
   const sent = { birth: shared.get('b'), kind: shared.get('k'), size: Number(shared.get('s')), sex: shared.get('x'), city: shared.get('c') };
@@ -35,6 +42,10 @@ function start() {
   const link = () => `${location.origin}/#${new URLSearchParams({ b: gift.birth, k: gift.kind, s: gift.size, x: gift.sex, c: gift.city, ...(gift.plus && { p: gift.plus.toFixed(1) }) })}`;
 
   const advice = JSON.parse($('verdict').dataset.adviceList);
+  let yearSize; // 달력으로 볼 사이즈. 고르기 전에는 코가 가장 많이 빠지는, AI가 말한 사이즈
+  let mark = null; // 달력에서 누른 생일. 누르기 전에는 이 아기의 생일
+  const week = $('week');
+  const before = week && JSON.parse(week.dataset.before);
   let intro = null; // 처음 열 때만 잠깐 입혀 보는 사이즈
   let day = 0;
   let run = 0;
@@ -129,6 +140,8 @@ function start() {
     // 눌렀던 단추가 다시 그려져도 초점을 잃지 않게 한다.
     const had = $('verdict').contains(document.activeElement);
     $('verdict').innerHTML = verdictCard(gift, advice).toString();
+    knit();
+    if (week) week.innerHTML = weekCard(gift, advice, before).toString();
     if (had) $('verdict').querySelector('h2').focus({ preventScroll: true });
 
     $('birth').value = gift.birth;
@@ -156,6 +169,40 @@ function start() {
     }
     $('shared').textContent = '';
     $('acts').hidden = false;
+  }
+
+  function knit() {
+    $('year').innerHTML = yearCard(gift, advice, yearSize, mark ?? stitchOf(gift.birth)).toString();
+  }
+
+  // 1080x1350 그림 한 장. 글꼴은 화면에서 이미 불러온 것을 쓴다.
+  async function paint() {
+    const { paths, lines, none } = picture(gift, advice, yearSize, mark ?? stitchOf(gift.birth));
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 1350 });
+    const c = canvas.getContext('2d');
+    const write = (text, x, y, font, color) => { c.font = font; c.fillStyle = color; c.fillText(text, x, y, 1080 - x - 60); };
+    c.fillStyle = '#3a120a';
+    c.fillRect(0, 0, 1080, 1350);
+    lines.forEach((line, i) => write(line, 64, 118 + i * 74, '58px "Black Han Sans"', i === 2 ? '#ffd23e' : '#fff1d6'));
+    c.save();
+    c.translate(64, 312);
+    c.scale(2.05, 2.05);
+    c.font = '600 14px "Noto Sans KR Variable"';
+    c.fillStyle = '#fff1d6';
+    c.textAlign = 'center';
+    for (let m = 0; m < 12; m++) c.fillText(`${m + 1}`, CHART.left + (m + 0.5) * CHART.across, 17);
+    c.fillText('월', 18, 17);
+    paths.forEach((d, i) => { c.fillStyle = LEVELS[i].color; c.fill(new Path2D(d)); });
+    const [x, y] = spot(mark ?? stitchOf(gift.birth));
+    c.strokeStyle = '#ffd23e';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.roundRect(x, y - 1, 27, 18, 5);
+    c.stroke();
+    c.restore();
+    write(`생일 하나가 한 코, 빠진 코 ${none}개는 하루도 못 입는 생일`, 64, 1262, '600 30px "Noto Sans KR Variable"', '#fff1d6');
+    write('7월의 털옷 · gift-overlap.vercel.app · AI 답변 출처 GenRank.com', 64, 1306, '500 25px "Noto Sans KR Variable"', '#e3c9ae');
+    return new Promise((done) => { canvas.toBlob(done, 'image/png'); });
   }
 
   function glide(to, ms = 2600) {
@@ -188,6 +235,7 @@ function start() {
     $('arrived').hidden = true;
     if (key === 'sex' && gift.plus) gift.plus += heightAt(gift.from, gift.sex) - heightAt(gift.from, value);
     gift[key] = value;
+    if (key === 'birth') mark = null;
     if (key === 'kind') dress();
     setup();
     history.replaceState(null, '', link());
@@ -223,6 +271,20 @@ function start() {
     change('birth', target.value);
   }
   document.addEventListener('click', (event) => {
+    const picked = event.target.closest('[data-year]');
+    if (picked) {
+      yearSize = Number(picked.dataset.year);
+      knit();
+      return document.querySelector(`[data-year="${yearSize}"]`).focus({ preventScroll: true });
+    }
+    const drawing = event.target.closest('#year .chart svg');
+    if (drawing) {
+      const box = drawing.getBoundingClientRect();
+      const at = stitchAt(((event.clientX - box.left) / box.width) * CHART.width, ((event.clientY - box.top) / box.height) * CHART.height);
+      if (at === null) return;
+      mark = at;
+      return knit();
+    }
     const set = event.target.closest('[data-set]');
     if (set) return change(set.dataset.set, set.dataset.set === 'size' ? Number(set.value) : set.value);
     const tried = event.target.closest('.tried button')?.parentElement;
@@ -260,6 +322,20 @@ function start() {
     }
   });
 
+  $('picture').hidden = false;
+  $('picture').addEventListener('click', async () => {
+    try {
+      const file = new File([await paint()], 'july-wool.png', { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
+      const url = URL.createObjectURL(file);
+      Object.assign(document.createElement('a'), { href: url, download: file.name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $('pictured').textContent = '그림을 내려받았어요.';
+    } catch (error) {
+      if (error.name !== 'AbortError') $('pictured').textContent = '그림을 보내지 못했어요. 화면을 캡처해 주세요.';
+    }
+  });
+
   $('birth').min = oldest;
   $('birth').max = farthest;
   if (!opened && !saved) gift.size = verdict(gift, advice).top ?? gift.size;
@@ -271,6 +347,20 @@ function start() {
   if (opened && shared.get('g') && firstGood !== null) {
     $('arrived').textContent = `선물이 도착했어요! ${gift.kind} ${gift.size} 사이즈는 ${fullDate(dateAt(gift.birth, firstGood))}쯤 꺼내 주세요.`;
     $('arrived').hidden = false;
+  }
+  // 지난번에 본 뒤 새 측정이 나왔으면 이 아기에게 달라진 것을 먼저 알린다.
+  if (week) {
+    const SEEN = 'july-wool-week';
+    try {
+      const seen = localStorage.getItem(SEEN);
+      if (saved && seen && seen < week.dataset.week) {
+        const { top } = verdict(gift, advice);
+        const old = verdict(gift, before).top;
+        $('arrived').textContent = `다시 오셨네요. 그사이 AI 답변이 새로 측정됐어요. ${top && old && top !== old ? `AI 말로는 이 아기에게 ${old}보다 ${top}이 길어졌어요.` : top ? `이 아기에게는 그대로 ${top}이 가장 길어요.` : '이번 주에는 이 아기에게 맞는 크기를 말한 AI가 없어요.'}`;
+        $('arrived').hidden = false;
+      }
+      localStorage.setItem(SEEN, week.dataset.week);
+    } catch { /* 저장을 막아 둔 브라우저 */ }
   }
   // 처음 온 사람에게는 AI가 권하지 않은 사이즈가 한여름에 맞는 모습을 먼저 보여 주고, 권한 사이즈로 갈아입힌다.
   const odd = !opened && !saved && gift.kind === '털옷' ? verdict(gift, advice).sizes.find((s) => advice.length && !s.ais.length && s.all && s.good < s.all / 3) : null;

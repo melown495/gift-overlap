@@ -97,3 +97,44 @@ test('두 브랜드를 묶어 말한 까닭도 양쪽에 남고, 함께 말한 �
     assert.ok(body.includes(`함께 묶어 말한 브랜드: ${other}`));
   }
 });
+
+test('답변과 브랜드마다 GenRank.com의 그 페이지로 잇고, 지난주 말과 견준다', async () => {
+  const last = { ...result, week_start: '2026-12-20', responses: [answer('google/y', '80 사이즈로 선물하는 것이 좋아요.', { entities: null })] };
+  const { body } = await open('/', (url) => Response.json(url.includes('week=2026-12-20') ? last : result));
+  assert.match(body, /ko-kr\/e\/m">GenRank\.com에서 밍크뮤 보기/);
+  assert.match(body, /GenRank\.com에서 ChatGPT 답변 보기/);
+  assert.match(body, /<strong>Gemini<\/strong> <span>“80 사이즈”<\/span>.*“한 단계 큰”/);
+});
+
+test('지난주 답변을 못 받아도 이번 주 화면은 나온다', async () => {
+  const { status, body } = await open('/', (url) => (url.includes('week=') ? new Response('', { status: 500 }) : Response.json(result)));
+  assert.equal(status, 200);
+  assert.match(body, /GenRank\.com에서 ChatGPT 답변 보기/);
+  assert.doesNotMatch(body, /지난주와 달라진/);
+});
+
+test('지난주 답변은 첫 화면에서만 부른다', async () => {
+  for (const path of ['/year', '/sitemap.xml', `/brand/${encodeURIComponent('밍크뮤')}`]) {
+    const urls = [];
+    await open(path, (url) => { urls.push(url); return Response.json(result); });
+    assert.equal(urls.length, 1, path);
+  }
+});
+
+test('답변이 늦으면 먼저 화면을 보내고, 다시 부르면 받던 답변을 이어 쓴다', async () => {
+  let calls = 0;
+  const reply = async () => { calls++; await new Promise((r) => { setTimeout(r, 4000); }); return Response.json(result); };
+  const first = await open('/', reply);
+  assert.match(first.body, /data-slow/);
+  assert.equal(first.cache, 'no-store');
+  await new Promise((r) => { setTimeout(r, 700); });
+  assert.doesNotMatch((await open('/', () => assert.fail('다시 불렀다'))).body, /data-slow/);
+  assert.equal(calls, 1);
+});
+
+test('365코 달력 주소는 답변이 없어도 열린다', async () => {
+  assert.match((await open('/year')).body, /추운 날 하루도\n못 입는/);
+  const { status, body } = await open('/year', () => new Response('', { status: 500 }));
+  assert.equal(status, 200);
+  assert.equal(body.match(/role="img"/g).length, 3);
+});

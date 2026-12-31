@@ -19,17 +19,23 @@ function start() {
   const okBirth = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= oldest && d <= farthest;
 
   // 고른 값은 주소의 # 뒤에만 둔다. 아기 생일이 서버로 가지 않는다.
-  const gift = { birth: today, kind: '털옷', size: 70, sex: '모름', city: '서울', from: 0 };
-  const shared = new URLSearchParams(location.hash.slice(1));
+  const gift = { birth: today, kind: '털옷', size: 70, sex: '모름', city: '서울', plus: 0, from: 0 };
+  const KEEP = 'july-wool';
+  const keep = (value) => { try { return value ? localStorage.setItem(KEEP, value) : localStorage.getItem(KEEP); } catch { return null; } };
+  const opened = location.hash.length > 1;
+  const saved = opened ? null : keep();
+  const shared = new URLSearchParams(opened ? location.hash.slice(1) : saved ?? '');
   const sent = { birth: shared.get('b'), kind: shared.get('k'), size: Number(shared.get('s')), sex: shared.get('x'), city: shared.get('c') };
   if (okBirth(sent.birth ?? '')) gift.birth = sent.birth;
   if (Object.hasOwn(KINDS, sent.kind ?? '')) gift.kind = sent.kind;
   if (SIZES.includes(sent.size)) gift.size = sent.size;
   if (Object.hasOwn(HEIGHT, sent.sex ?? '')) gift.sex = sent.sex;
   if (Object.hasOwn(TEMP, sent.city ?? '')) gift.city = sent.city;
-  const link = () => `${location.origin}/#${new URLSearchParams({ b: gift.birth, k: gift.kind, s: gift.size, x: gift.sex, c: gift.city })}`;
+  if (Math.abs(Number(shared.get('p'))) <= 10) gift.plus = Number(shared.get('p'));
+  const link = () => `${location.origin}/#${new URLSearchParams({ b: gift.birth, k: gift.kind, s: gift.size, x: gift.sex, c: gift.city, ...(gift.plus && { p: gift.plus.toFixed(1) }) })}`;
 
   const advice = JSON.parse($('verdict').dataset.adviceList);
+  let intro = null; // 처음 열 때만 잠깐 입혀 보는 사이즈
   let day = 0;
   let run = 0;
   const windows = [...document.querySelectorAll('.frame img')];
@@ -54,8 +60,8 @@ function start() {
   function draw() {
     const date = dateAt(gift.birth, day);
     const t = tempAt(date, gift.city);
-    const h = heightAt(day, gift.sex);
-    const gap = h - gift.size;
+    const worn = intro ?? gift;
+    const gap = heightAt(day, gift.sex, gift.plus) - worn.size;
     const loose = clamp(-(gap + 5) / 15);
     const tight = clamp((gap - 5) / 10);
     document.documentElement.style.setProperty('--wall', colour(t));
@@ -90,7 +96,8 @@ function start() {
     $('body').style.transform = `scale(${1 + tight * 0.05},${1 - loose * 0.05})`;
     buttons.forEach((b, i) => b.classList.toggle('pop', tight > 0.25 + i * 0.22));
 
-    const { title, now } = headline(gift, day);
+    const { title: plain, now } = headline(worn, day);
+    const title = intro ? `아무 AI도 안 권한 ${intro.size}은\n${plain.split(',')[0]}에 맞아요. ${Math.round(t)}도예요` : plain;
     $('title').textContent = title;
     $('now').textContent = now;
     $('day').value = day;
@@ -122,24 +129,30 @@ function start() {
     // 눌렀던 단추가 다시 그려져도 초점을 잃지 않게 한다.
     const had = $('verdict').contains(document.activeElement);
     $('verdict').innerHTML = verdictCard(gift, advice).toString();
-    if (had) $('verdict').querySelector('button').focus();
+    if (had) $('verdict').querySelector('h2').focus({ preventScroll: true });
 
     $('birth').value = gift.birth;
     $('city').value = gift.city;
     for (const key of ['kind', 'size', 'sex']) document.querySelector(`input[name=${key}][value="${gift[key]}"]`).checked = true;
 
+    $('shop').textContent = `${gift.size} ${gift.kind} 찾아보기`;
+    $('tall').disabled = gift.birth > today;
+    $('tall').value = gift.plus ? heightAt(gift.from, gift.sex, gift.plus).toFixed(1) : '';
+    $('off').textContent = '';
     $('shop').href = shopUrl(shopWords(gift.kind, gift.size));
     for (const p of document.querySelectorAll('[data-advice]')) p.querySelector('span').textContent = tryAdvice(JSON.parse(p.dataset.advice), gift).text;
+    for (const b of document.querySelectorAll('.tried button')) b.hidden = !tryAdvice(JSON.parse(b.parentElement.dataset.advice), gift).size;
 
-    const first = v.now.firstGood ?? v.now.start;
+    const first = v.now.firstGood;
     $('google').hidden = $('ics').hidden = first === null;
-    $('plan').textContent = '';
+    const { when } = KINDS[gift.kind];
+    $('plan').textContent = v.now.all ? `맞는 동안 ${when}이 없어서 꺼낼 날을 정하지 않았어요.` : '';
     if (first !== null) {
       const at = dateAt(gift.birth, first);
       const event = { day: iso(at), title: `${gift.kind} ${gift.size} 사이즈 꺼낼 때`, details: `선물 받은 ${gift.kind}이 이때쯤 맞아요. 키를 재고 입혀 보세요.\n${link()}` };
       $('google').href = googleUrl(event);
       $('ics').href = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsText(event))}`;
-      $('plan').textContent = `캘린더에는 ${fullDate(at)}, 이 옷을 꺼낼 날로 담겨요.`;
+      $('plan').textContent = `캘린더에는 ${fullDate(at)}, 이 옷을 꺼낼 날로 담겨요.${first > gift.from ? ` 앞으로 ${daysBetween(today, iso(at))}일 남았어요.` : ''}`;
     }
     $('shared').textContent = '';
     $('acts').hidden = false;
@@ -171,10 +184,14 @@ function start() {
   }
 
   function change(key, value) {
+    intro = null;
+    $('arrived').hidden = true;
+    if (key === 'sex' && gift.plus) gift.plus += heightAt(gift.from, gift.sex) - heightAt(gift.from, value);
     gift[key] = value;
     if (key === 'kind') dress();
     setup();
     history.replaceState(null, '', link());
+    keep(link().split('#')[1]);
     glide(moment(gift), 1400);
   }
 
@@ -188,6 +205,11 @@ function start() {
   $('birth').addEventListener('change', pick);
   form.addEventListener('change', pick);
   function pick({ target }) {
+    if (target.id === 'tall') {
+      const plus = target.value ? Number(target.value) - heightAt(gift.from, gift.sex) : 0;
+      if (Math.abs(plus) > 10) { $('off').textContent = '평균과 10cm 넘게 달라요. 키와 생일을 다시 확인해 주세요.'; return; }
+      return change('plus', plus);
+    }
     if (target.id === 'city') return change('city', target.value);
     if (target.id !== 'birth') return change(target.name, target.name === 'size' ? Number(target.value) : target.value);
     const ok = okBirth(target.value);
@@ -196,6 +218,7 @@ function start() {
     if (!ok) return;
     run++;
     gift.birth = target.value;
+    gift.plus = 0;
     day = 0;
     change('birth', target.value);
   }
@@ -204,6 +227,7 @@ function start() {
     if (set) return change(set.dataset.set, set.dataset.set === 'size' ? Number(set.value) : set.value);
     const tried = event.target.closest('.tried button')?.parentElement;
     if (!tried) return;
+    if (!tryAdvice(JSON.parse(tried.dataset.advice), gift).size) return;
     change('size', tryAdvice(JSON.parse(tried.dataset.advice), gift).size);
     $('title').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
@@ -224,11 +248,11 @@ function start() {
 
   $('share').addEventListener('click', async () => {
     const { now: c } = verdict(gift);
-    const text = `선물한 ${gift.kind} ${gift.size} 사이즈, ${c.all ? `${fullDate(dateAt(gift.birth, c.firstGood ?? c.start))}쯤 꺼내 입히면 맞을 거예요.` : '맞는 때를 확인해 보세요.'}`;
+    const text = `선물한 ${gift.kind} ${gift.size} 사이즈, ${c.firstGood !== null ? `${fullDate(dateAt(gift.birth, c.firstGood))}쯤 꺼내 입히면 맞을 거예요. 키를 넣으면 날짜를 고쳐 드려요.` : c.all ? `${fullDate(dateAt(gift.birth, c.start))}쯤부터 맞아요.` : '맞는 때를 확인해 보세요.'}`;
     try {
-      if (navigator.share) await navigator.share({ text, url: link() });
+      if (navigator.share) await navigator.share({ text, url: `${link()}&g=1` });
       else {
-        await navigator.clipboard.writeText(`${text}\n${link()}`);
+        await navigator.clipboard.writeText(`${text}\n${link()}&g=1`);
         $('shared').textContent = '복사했어요. 원하는 곳에 붙여 넣으세요.';
       }
     } catch (error) {
@@ -238,9 +262,31 @@ function start() {
 
   $('birth').min = oldest;
   $('birth').max = farthest;
+  if (!opened && !saved) gift.size = verdict(gift, advice).top ?? gift.size;
   dress();
   setup();
   day = gift.from;
+  // 선물 받은 부모가 링크를 열었을 때
+  const { firstGood } = verdict(gift).now;
+  if (opened && shared.get('g') && firstGood !== null) {
+    $('arrived').textContent = `선물이 도착했어요! ${gift.kind} ${gift.size} 사이즈는 ${fullDate(dateAt(gift.birth, firstGood))}쯤 꺼내 주세요.`;
+    $('arrived').hidden = false;
+  }
+  // 처음 온 사람에게는 AI가 권하지 않은 사이즈가 한여름에 맞는 모습을 먼저 보여 주고, 권한 사이즈로 갈아입힌다.
+  const odd = !opened && !saved && gift.kind === '털옷' ? verdict(gift, advice).sizes.find((s) => advice.length && !s.ais.length && s.all && s.good < s.all / 3) : null;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (odd && !still) {
+    const shown = { ...gift, size: odd.size };
+    const hot = moment(shown);
+    if (tempAt(dateAt(gift.birth, hot), gift.city) > 20) {
+      intro = shown;
+      day = hot;
+    }
+  }
   draw();
-  setTimeout(() => { if (!run) glide(moment(gift)); }, 800);
+  setTimeout(() => {
+    intro = null;
+    if (!run) glide(moment(gift), 1800);
+    else draw();
+  }, intro ? 2600 : 800);
 }

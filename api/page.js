@@ -25,7 +25,13 @@ async function loadAnswers() {
       const text = reason(r.response_text, g.name, names)?.text;
       return text ? [{ ai: nameOf(r), text }] : [];
     }),
-  })).map((b) => ({ ...b, why: b.whys[0]?.text }));
+  }));
+  // 두 이름을 묶어 말한 문장은 어느 한쪽의 까닭이 아니다.
+  const texts = brands.flatMap((b) => b.whys.map((w) => w.ai + w.text));
+  for (const b of brands) {
+    b.whys = b.whys.filter((w) => texts.filter((t) => t === w.ai + w.text).length === 1);
+    b.why = b.whys[0]?.text;
+  }
   return {
     slug: SLUG,
     question: result.question.text,
@@ -59,6 +65,12 @@ export async function GET(request) {
     const at = (year) => `${year}-${String(month).padStart(2, '0')}-15`;
     const year = Number(today.slice(0, 4));
     return respond(bornPage({ ...page, month, birth: at(year) >= today ? at(year) : at(year + 1) }), 200, 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800');
+  }
+  if (/^\/?sitemap\.xml$/.test(path)) {
+    const brands = await loadAnswers().then((r) => r.brands, () => []);
+    const paths = ['/', ...Array.from({ length: 12 }, (_, i) => `/born/${i + 1}`), ...brands.map((b) => `/brand/${encodeURIComponent(b.name)}`)];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`;
+    return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': `public, max-age=300, s-maxage=${brands.length ? 43200 : 60}` } });
   }
   const named = path.match(/^\/?brand\/([^/]+)\/?$/)?.[1];
   if (named) {

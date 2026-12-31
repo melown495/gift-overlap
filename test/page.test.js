@@ -29,7 +29,7 @@ async function open(path, reply = () => Response.json(result)) {
 test('첫 HTML에 결과, AI 조언, 측정 주, 출처가 들어 있다', async () => {
   const { status, body } = await open('/');
   assert.equal(status, 200);
-  assert.match(body, /70 사이즈가 맞는 \d+일 중 추운 날은 \d+일/);
+  assert.match(body, /\d0 사이즈가 맞는 \d+일 중 추운 날은 \d+일/);
   assert.match(body, /AI 2곳 중 2곳이 크기를, 1곳이 계절을/);
   assert.match(body, /<h3>ChatGPT<\/h3>/);
   assert.match(body, /2026년 12월 27일 주 측정/);
@@ -64,7 +64,7 @@ test('브랜드 주소는 AI가 한 말을 보여 주고, 답변에 없는 이�
 test('크기를 권한 AI가 없는 주에도 화면이 나온다', async () => {
   const { body } = await open('/', () => Response.json({ ...result, responses: [answer('openai/x', '글쎄요.')] }));
   assert.match(body, /크기를 권한 곳이 없어요/);
-  assert.match(body, /<h2>70 사이즈가 맞는 \d+일 중/);
+  assert.match(body, /<h2 tabindex="-1">70 사이즈가 맞는 \d+일 중/);
 });
 
 test('태어난 달 주소 12개는 저마다 다른 표를 보여 주고 GenRank.com을 부르지 않는다', async () => {
@@ -79,4 +79,12 @@ test('없는 주소는 404', async () => {
   const head = await HEAD({ url: 'http://localhost/x' });
   assert.equal(head.status, 404);
   assert.equal(await head.text(), '');
+});
+
+test('사이트맵에 태어난 달과 이번 주 브랜드 주소가 있다', async () => {
+  const { status, body } = await open('/sitemap.xml');
+  assert.equal(status, 200);
+  assert.match(body, /\/born\/12<\/loc>/);
+  assert.ok(body.includes(`/brand/${encodeURIComponent('밍크뮤')}</loc>`));
+  assert.match((await open('/sitemap.xml', () => new Response('', { status: 500 }))).body, /\/born\/12<\/loc>/);
 });

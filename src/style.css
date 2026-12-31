@@ -61,7 +61,7 @@ input[type=range]::-moz-range-thumb{width:36px;height:36px;border-radius:50%;bor
 .sizes button{min-height:44px;padding:4px 12px;border:2px solid var(--ink);border-radius:10px;background:none;font-weight:700;font-size:15px;cursor:pointer}
 .card .source{margin-top:10px}
 .swap{border-top:2px dashed #3a120a40;margin-top:12px;padding-top:12px}
-.swap button,.acts>a,.acts>button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 16px;border:2px solid var(--ink);border-radius:12px;background:none;font-weight:700;text-decoration:none;cursor:pointer}
+.swap button,.acts>a,.acts>button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 16px;border:2px solid var(--ink);border-radius:12px;background:none;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 .swap button{margin-top:8px;background:var(--sun)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 .acts .main{background:var(--ink);color:var(--cream)}
